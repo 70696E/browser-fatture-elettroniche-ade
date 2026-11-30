@@ -1,0 +1,2255 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visualizzatore Fatture Elettroniche (FatturaPA)</title>
+  <style>
+    :root {
+      --primary: #1e40af;
+      --primary-hover: #1d4ed8;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --inviata-text: #1d4ed8;
+      --ricevuta-text: #15803d;
+      --dup-text: #b45309;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+    }
+
+    .container { max-width: 1400px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 16px;
+      background: var(--surface);
+      padding: 18px 22px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    header h1 { font-size: 1.25rem; font-weight: 700; color: var(--text); }
+    header p { font-size: 0.84rem; color: var(--muted); margin-top: 2px; }
+
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    button, .btn-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+      user-select: none;
+      white-space: nowrap;
+    }
+    button:hover, .btn-label:hover { background: var(--primary-hover); }
+    button.secondary, .btn-label.secondary {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.secondary:hover, .btn-label.secondary:hover { background: #f1f5f9; }
+    button.active-toggle {
+      background: #eff6ff;
+      color: #1e40af;
+      border: 1px solid #93c5fd;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .visually-hidden-input {
+      position: fixed;
+      top: -100px;
+      left: -100px;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 16px;
+    }
+
+    /* Pannello Opzioni PDF e Nomi */
+    .settings-panel { display: none; }
+    .settings-panel.open { display: block; }
+    .settings-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+    }
+    .preview-name-box {
+      margin-top: 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .preview-name-box code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    /* Scansione & Log */
+    .scan-summary {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.86rem;
+    }
+    .scan-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      border-radius: 6px;
+    }
+    .scan-log-box {
+      display: none;
+      margin-top: 12px;
+      max-height: 220px;
+      overflow-y: auto;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.76rem;
+    }
+    .scan-log-box.open { display: block; }
+    .log-ok { color: #166534; }
+    .log-dup { color: #92400e; }
+    .log-err { color: #991b1b; }
+
+    .vat-box {
+      display: none;
+      margin-top: 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .vat-box.open { display: block; }
+
+    /* KPI */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      padding: 15px 18px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .kpi-card span {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .kpi-card strong {
+      display: block;
+      font-size: 1.45rem;
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-card small {
+      display: block;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Filtri */
+    .filters-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr auto;
+      gap: 10px;
+      align-items: end;
+    }
+    @media (max-width: 960px) { .filters-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 560px) { .filters-grid { grid-template-columns: 1fr; } }
+
+    .filters-sub {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #f1f5f9;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.8rem;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .field input, .field select {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 0.86rem;
+      background: #fff;
+      color: var(--text);
+    }
+    .inline-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+    }
+    .inline-check input { width: 15px; height: 15px; cursor: pointer; }
+
+    /* Barra selezione stile Gmail */
+    .selection-bar {
+      display: none;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 10px 16px;
+      margin-bottom: 12px;
+      font-size: 0.86rem;
+    }
+    .selection-bar.open { display: flex; }
+    .selection-info { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: #1e3a8a; }
+    .link-btn {
+      background: transparent;
+      color: #1e40af;
+      padding: 0;
+      font-size: 0.8rem;
+      text-decoration: underline;
+    }
+    .link-btn:hover { background: transparent; color: #1e3a8a; }
+
+    /* Tabella */
+    .table-wrap {
+      background: var(--surface);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    th {
+      background: #f1f5f9;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+    th.no-sort { cursor: default; }
+    th:not(.no-sort):hover { color: var(--text); }
+    tr:hover td { background: #f8fafc; }
+    tr.selected-row td { background: #eff6ff; }
+    tr.selected-row:hover td { background: #dbeafe; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.8rem; }
+    .check-cell { width: 42px; text-align: center; user-select: none; }
+    .check-cell input { width: 16px; height: 16px; cursor: pointer; vertical-align: middle; }
+
+    .dir-inviata { color: var(--inviata-text); font-weight: 600; }
+    .dir-ricevuta { color: var(--ricevuta-text); font-weight: 600; }
+    .dir-altro { color: var(--muted); font-weight: 600; }
+    .dup-note { color: var(--dup-text); font-size: 0.76rem; font-weight: 600; margin-left: 6px; }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--muted);
+    }
+
+    /* Drag overlay */
+    .drag-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(30, 58, 138, 0.25);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+      pointer-events: none;
+    }
+    .drag-overlay.open { display: flex; }
+    .drag-box {
+      background: #fff;
+      border: 2px dashed var(--primary);
+      border-radius: 14px;
+      padding: 28px 40px;
+      text-align: center;
+      box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);
+    }
+
+    /* Modale */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.6);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 1000;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      width: 100%;
+      max-width: 940px;
+      max-height: 92vh;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);
+    }
+    .modal-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #f8fafc;
+    }
+    .modal-body {
+      padding: 22px;
+      overflow-y: auto;
+      font-size: 0.88rem;
+    }
+
+    .inv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    @media (max-width: 680px) { .inv-grid { grid-template-columns: 1fr; } }
+    .inv-box { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; background: #fafafa; }
+    .inv-box h4 { font-size: 0.74rem; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+    .inv-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.82rem; }
+    .inv-table th, .inv-table td { border: 1px solid var(--border); padding: 7px 9px; cursor: default; }
+    .inv-table th { background: #f1f5f9; }
+    .inv-totals { margin-top: 14px; display: flex; justify-content: flex-end; }
+    .inv-totals table { width: 320px; }
+    .inv-totals td { padding: 5px 8px; border-bottom: 1px solid var(--border); }
+
+    .meta-footer {
+      margin-top: 22px;
+      padding-top: 16px;
+      border-top: 2px solid var(--border);
+      font-size: 0.82rem;
+    }
+    .meta-footer h4 {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+    .meta-block {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .meta-block h5 {
+      font-size: 0.8rem;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+    .meta-block ul { padding-left: 16px; color: #334155; }
+    .meta-block li { margin-bottom: 2px; }
+
+    @media print {
+      body * { visibility: hidden; }
+      #modalBackdrop, #modalBackdrop * { visibility: visible; }
+      #modalBackdrop { position: absolute; inset: 0; background: #fff; padding: 0; }
+      .modal { max-height: none; box-shadow: none; max-width: none; border-radius: 0; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="drag-overlay" id="dragOverlay">
+    <div class="drag-box">
+      <strong style="font-size:1.05rem;">Rilascia qui la cartella o i file XML / P7M</strong>
+      <p style="font-size:0.85rem; color:#64748b; margin-top:4px;">Scansione ricorsiva 100% locale nel browser</p>
+    </div>
+  </div>
+
+  <div class="container">
+    <header>
+      <div>
+        <h1>Archivio Fatture Elettroniche</h1>
+        <p id="jsStatus">Pronto — elaborazione 100% locale nel browser (supporta .xml e .xml.p7m)</p>
+      </div>
+      <div class="actions">
+        <label class="btn-label" for="folderInput">Seleziona Cartella</label>
+        <label class="btn-label secondary" for="filesInput">Seleziona File</label>
+        <input class="visually-hidden-input" type="file" id="folderInput" webkitdirectory directory multiple />
+        <input class="visually-hidden-input" type="file" id="filesInput" multiple />
+        <button type="button" class="secondary" id="toggleSettingsBtn">Opzioni PDF e Nomi</button>
+        <button type="button" class="secondary" id="exportCsvBtn" disabled>Esporta CSV</button>
+      </div>
+    </header>
+
+    <!-- Opzioni PDF e Nomi File -->
+    <div class="panel settings-panel" id="settingsPanel">
+      <div class="settings-head">
+        <div>
+          <strong style="font-size:0.9rem;">Configurazione Stampa, Metadati e Nome File PDF</strong>
+          <div style="font-size:0.78rem; color:var(--muted);">Impostazioni salvate localmente per export singoli, multipli e stampa.</div>
+        </div>
+        <label class="inline-check">
+          <input type="checkbox" id="includeMetaChk" checked />
+          Includi metadati al fondo (IVA, pagamento, IBAN, CIG/CUP, SdI)
+        </label>
+      </div>
+      <div class="settings-grid">
+        <div class="field">
+          <label for="nameOrderSelect">Ordine parti nel nome PDF</label>
+          <select id="nameOrderSelect">
+            <option value="parties-first">YYYYMMDD - da Mittente per Destinatario - Tipo Num (Importo)</option>
+            <option value="doc-first">YYYYMMDD - Tipo Num - da Mittente per Destinatario (Importo)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="maxLenInput">Lunghezza max ragione sociale (<span id="maxLenVal">28</span> car.)</label>
+          <input type="range" id="maxLenInput" min="14" max="55" value="28" style="padding:4px 0;" />
+        </div>
+        <div class="field">
+          <label for="currencyStyleSelect">Valuta nel nome file</label>
+          <select id="currencyStyleSelect">
+            <option value="EUR">EUR (es. 1.220,00 EUR)</option>
+            <option value="symbol">€ (es. 1.220,00 €)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="aliasesInput">Abbreviazioni (testo=alias, separati da ;)</label>
+          <input type="text" id="aliasesInput" value="universita del sociale=UdS" />
+        </div>
+      </div>
+      <div class="preview-name-box">
+        <strong>Anteprima nome PDF: </strong><code id="filenamePreviewSample">-</code>
+      </div>
+    </div>
+
+    <!-- Pannello Scansione -->
+    <div class="panel">
+      <div class="scan-summary">
+        <div id="scanSummaryText">
+          In attesa di selezione cartella o file (puoi anche trascinare la cartella in questa finestra).
+        </div>
+        <div class="scan-controls">
+          <button type="button" class="secondary btn-sm" id="toggleVatBtn" disabled>Riepilogo IVA</button>
+          <button type="button" class="secondary btn-sm" id="showDupsOnlyBtn" disabled>Solo duplicati (0)</button>
+          <button type="button" class="secondary btn-sm" id="toggleLogBtn" disabled>Log fatture (0)</button>
+        </div>
+      </div>
+      <div class="vat-box" id="vatBreakdownBox"></div>
+      <div class="scan-log-box" id="scanLogBox">Nessuna scansione effettuata.</div>
+    </div>
+
+    <!-- KPI -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <span>Documenti Mostrati</span>
+        <strong id="kpiCount">0</strong>
+        <small id="kpiSubCount">0 fatture uniche · 0 selezionate</small>
+      </div>
+      <div class="kpi-card">
+        <span>Totale Fatture Inviate</span>
+        <strong id="kpiInviate" style="color: var(--inviata-text);">€ 0,00</strong>
+        <small>Esclusi duplicati</small>
+      </div>
+      <div class="kpi-card">
+        <span>Totale Fatture Ricevute</span>
+        <strong id="kpiRicevute" style="color: var(--ricevuta-text);">€ 0,00</strong>
+        <small>Esclusi duplicati</small>
+      </div>
+      <div class="kpi-card">
+        <span>Saldo (Inviate - Ricevute)</span>
+        <strong id="kpiSaldo">€ 0,00</strong>
+        <small id="kpiVatSub">Imponibile € 0,00 · IVA € 0,00</small>
+      </div>
+    </div>
+
+    <!-- Filtri -->
+    <div class="panel">
+      <div class="filters-grid">
+        <div class="field">
+          <label for="searchInput">Cerca (Controparte, P.IVA/CF, Numero, Causale, CIG/CUP, IBAN)</label>
+          <input type="text" id="searchInput" placeholder="Es. Wind Tre, UdS, FT-2026, IBAN..." />
+        </div>
+        <div class="field">
+          <label for="yearFilter">Anno</label>
+          <select id="yearFilter"><option value="">Tutti gli anni</option></select>
+        </div>
+        <div class="field">
+          <label for="dirFilter">Direzione</label>
+          <select id="dirFilter">
+            <option value="">Tutte</option>
+            <option value="Inviata">Inviate</option>
+            <option value="Ricevuta">Ricevute</option>
+            <option value="Altro">Non specificata</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="typeFilter">Tipo Documento</label>
+          <select id="typeFilter"><option value="">Tutti i tipi</option></select>
+        </div>
+        <button type="button" class="secondary" id="resetFiltersBtn">Azzera</button>
+      </div>
+
+      <div class="filters-sub">
+        <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
+          <label style="display:inline-flex; align-items:center; gap:6px; color:var(--muted); font-weight:600;">
+            Dal:
+            <input type="date" id="dateFromInput" style="padding:4px 8px; border:1px solid var(--border); border-radius:6px; font-size:0.8rem;" />
+          </label>
+          <label style="display:inline-flex; align-items:center; gap:6px; color:var(--muted); font-weight:600;">
+            Al:
+            <input type="date" id="dateToInput" style="padding:4px 8px; border:1px solid var(--border); border-radius:6px; font-size:0.8rem;" />
+          </label>
+        </div>
+        <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
+          <label class="inline-check" style="font-size:0.8rem;">
+            <input type="checkbox" id="includeMetaQuickChk" checked />
+            Metadati al fondo nei PDF
+          </label>
+          <button type="button" class="secondary btn-sm" id="exportAllFilteredPdfBtn" disabled>
+            Esporta tutti i filtrati (PDF/ZIP)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Barra Azioni Selezione Gmail -->
+    <div class="selection-bar" id="selectionBar">
+      <div class="selection-info">
+        <strong id="selectionCountLabel">0 selezionate</strong>
+        <span>·</span>
+        <span id="selectionTotalLabel" style="font-variant-numeric:tabular-nums;">Totale: € 0,00</span>
+        <button type="button" class="link-btn" id="invertSelBtn">Inverti selezione</button>
+        <button type="button" class="link-btn" id="clearSelBtn" style="color:#475569;">Deseleziona tutto</button>
+      </div>
+      <div class="actions">
+        <span id="exportProgressText" style="font-size:0.78rem; color:#1e40af;"></span>
+        <button type="button" class="btn-sm" id="exportSelectedZipBtn">Esporta PDF (.zip)</button>
+        <button type="button" class="secondary btn-sm" id="exportSelectedIndividualBtn">Scarica PDF singoli</button>
+        <button type="button" class="secondary btn-sm" id="exportSelectedCsvBtn">CSV selezionate</button>
+      </div>
+    </div>
+
+    <!-- Tabella Fatture -->
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="check-cell no-sort">
+              <input type="checkbox" id="headerSelectAll" title="Seleziona o deseleziona tutte le fatture filtrate" />
+            </th>
+            <th data-sort="data">Data ↕</th>
+            <th data-sort="direzione">Direzione ↕</th>
+            <th data-sort="tipoCode">Tipo ↕</th>
+            <th data-sort="numero">Numero ↕</th>
+            <th data-sort="controparte">Cliente / Fornitore ↕</th>
+            <th class="no-sort">P.IVA / C.F.</th>
+            <th class="num" data-sort="imponibile">Imponibile ↕</th>
+            <th class="num" data-sort="iva">IVA ↕</th>
+            <th class="num" data-sort="totale">Totale ↕</th>
+            <th class="num no-sort">Azioni</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody">
+          <tr>
+            <td colspan="11" class="empty-state">
+              Clicca su <strong>"Seleziona Cartella"</strong> oppure <strong>"Seleziona File"</strong>, oppure trascina la cartella qui.<br />
+              <span style="font-size:0.78rem;">Suggerimento: usa <strong>Maiusc + Click</strong> sulle caselle di spunta per selezionare un intervallo di righe come su Gmail.</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modale Dettaglio Fattura -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <div class="modal-header no-print">
+        <div style="min-width:0;">
+          <strong id="modalTitle">Dettaglio Fattura</strong>
+          <div id="modalPdfName" class="mono" style="color:var(--muted); font-size:0.74rem; margin-top:2px;"></div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <label class="inline-check" style="background:#fff; border:1px solid var(--border); padding:5px 9px; border-radius:6px; font-size:0.78rem;">
+            <input type="checkbox" id="modalMetaChk" checked />
+            Metadati al fondo
+          </label>
+          <button type="button" class="btn-sm" id="modalPdfBtn">Scarica PDF</button>
+          <button type="button" class="secondary btn-sm" onclick="window.print()">Stampa</button>
+          <button type="button" class="secondary btn-sm" id="downloadXmlBtn">XML</button>
+          <button type="button" class="secondary btn-sm" id="closeModalBtn">Chiudi</button>
+        </div>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      'use strict';
+
+      var TIPO_DOC_MAP = {
+        TD01: 'Fattura', TD02: 'Acconto su fattura', TD03: 'Acconto su parcella',
+        TD04: 'Nota di credito', TD05: 'Nota di debito', TD06: 'Parcella',
+        TD16: 'Integrazione reverse charge interno', TD17: 'Integrazione servizi estero',
+        TD18: 'Integrazione acquisti intra-UE', TD19: 'Integrazione beni art.17',
+        TD20: 'Autofattura regolarizzazione', TD21: 'Autofattura splafonamento',
+        TD24: 'Fattura differita art.21 c.4 lett.a', TD25: 'Fattura differita art.21 c.4 lett.b',
+        TD26: 'Cessione beni ammortizzabili', TD27: 'Fattura per autoconsumo'
+      };
+
+      var REGIME_MAP = {
+        RF01: 'Ordinario', RF02: 'Contribuenti minimi', RF04: 'Agricoltura',
+        RF16: 'IVA per cassa P.A.', RF17: 'IVA per cassa', RF18: 'Altro',
+        RF19: 'Regime forfettario'
+      };
+
+      var NATURA_MAP = {
+        N1: 'Escluse ex art.15', N2: 'Non soggette', 'N2.1': 'Non soggette art.7',
+        'N2.2': 'Non soggette - altri casi', N3: 'Non imponibili',
+        'N3.1': 'Non imponibili - esportazioni', 'N3.2': 'Non imponibili - intra-UE',
+        'N3.5': 'Dichiarazioni d’intento', N4: 'Esenti',
+        N5: 'Regime del margine', N6: 'Inversione contabile (reverse charge)',
+        N7: 'IVA assolta altro Stato UE'
+      };
+
+      var ESIGIBILITA_MAP = {
+        I: 'Immediata', D: 'Differita', S: 'Scissione dei pagamenti (Split Payment)'
+      };
+
+      var CONDIZIONI_MAP = {
+        TP01: 'Pagamento a rate', TP02: 'Pagamento completo', TP03: 'Anticipo'
+      };
+
+      var MODALITA_MAP = {
+        MP01: 'Contanti', MP02: 'Assegno', MP03: 'Assegno circolare', MP04: 'Tesoreria',
+        MP05: 'Bonifico', MP06: 'Vaglia', MP07: 'Bollettino bancario', MP08: 'Carta di pagamento',
+        MP09: 'RID', MP12: 'RIBA', MP13: 'MAV', MP16: 'Domiciliazione bancaria',
+        MP18: 'Bollettino postale', MP19: 'SEPA Direct Debit', MP20: 'SEPA CORE',
+        MP21: 'SEPA B2B', MP23: 'PagoPA'
+      };
+
+      var RITENUTA_MAP = {
+        RT01: 'Ritenuta persone fisiche', RT02: 'Ritenuta persone giuridiche',
+        RT03: 'Contributo INPS', RT04: 'ENASARCO', RT05: 'ENPAM', RT06: 'Altro contributo'
+      };
+
+      var allInvoices = [];
+      var filteredInvoices = [];
+      var logEntries = [];
+      var onlyDupsLog = false;
+      var sortCol = 'data';
+      var sortAsc = false;
+      var selectedIds = new Set();
+      var lastClickedIdx = null;
+      var currentPreview = null;
+
+      var settings = {
+        includeMetadata: true,
+        order: 'parties-first',
+        maxPartyLength: 28,
+        currencyStyle: 'EUR',
+        customAliases: 'universita del sociale=UdS'
+      };
+
+      try {
+        var saved = localStorage.getItem('fatturapa_standalone_opts_v1');
+        if (saved) Object.assign(settings, JSON.parse(saved));
+      } catch (e) {}
+
+      function saveSettings() {
+        try { localStorage.setItem('fatturapa_standalone_opts_v1', JSON.stringify(settings)); } catch (e) {}
+      }
+
+      // DOM refs
+      var folderInput = document.getElementById('folderInput');
+      var filesInput = document.getElementById('filesInput');
+      var settingsPanel = document.getElementById('settingsPanel');
+      var toggleSettingsBtn = document.getElementById('toggleSettingsBtn');
+      var includeMetaChk = document.getElementById('includeMetaChk');
+      var includeMetaQuickChk = document.getElementById('includeMetaQuickChk');
+      var modalMetaChk = document.getElementById('modalMetaChk');
+      var nameOrderSelect = document.getElementById('nameOrderSelect');
+      var maxLenInput = document.getElementById('maxLenInput');
+      var maxLenVal = document.getElementById('maxLenVal');
+      var currencyStyleSelect = document.getElementById('currencyStyleSelect');
+      var aliasesInput = document.getElementById('aliasesInput');
+      var filenamePreviewSample = document.getElementById('filenamePreviewSample');
+
+      var scanSummaryText = document.getElementById('scanSummaryText');
+      var scanLogBox = document.getElementById('scanLogBox');
+      var toggleLogBtn = document.getElementById('toggleLogBtn');
+      var showDupsOnlyBtn = document.getElementById('showDupsOnlyBtn');
+      var toggleVatBtn = document.getElementById('toggleVatBtn');
+      var vatBreakdownBox = document.getElementById('vatBreakdownBox');
+
+      var searchInput = document.getElementById('searchInput');
+      var yearFilter = document.getElementById('yearFilter');
+      var dirFilter = document.getElementById('dirFilter');
+      var typeFilter = document.getElementById('typeFilter');
+      var dateFromInput = document.getElementById('dateFromInput');
+      var dateToInput = document.getElementById('dateToInput');
+      var resetFiltersBtn = document.getElementById('resetFiltersBtn');
+      var exportCsvBtn = document.getElementById('exportCsvBtn');
+      var exportAllFilteredPdfBtn = document.getElementById('exportAllFilteredPdfBtn');
+
+      var headerSelectAll = document.getElementById('headerSelectAll');
+      var selectionBar = document.getElementById('selectionBar');
+      var selectionCountLabel = document.getElementById('selectionCountLabel');
+      var selectionTotalLabel = document.getElementById('selectionTotalLabel');
+      var exportProgressText = document.getElementById('exportProgressText');
+      var tableBody = document.getElementById('tableBody');
+
+      // Sync UI from settings
+      function syncSettingsUi() {
+        includeMetaChk.checked = settings.includeMetadata;
+        includeMetaQuickChk.checked = settings.includeMetadata;
+        modalMetaChk.checked = settings.includeMetadata;
+        nameOrderSelect.value = settings.order;
+        maxLenInput.value = String(settings.maxPartyLength);
+        maxLenVal.textContent = String(settings.maxPartyLength);
+        currencyStyleSelect.value = settings.currencyStyle;
+        aliasesInput.value = settings.customAliases;
+        updateSampleFilename();
+      }
+
+      function setIncludeMeta(val) {
+        settings.includeMetadata = !!val;
+        includeMetaChk.checked = settings.includeMetadata;
+        includeMetaQuickChk.checked = settings.includeMetadata;
+        modalMetaChk.checked = settings.includeMetadata;
+        saveSettings();
+        if (currentPreview) renderModalBody(currentPreview);
+      }
+
+      includeMetaChk.addEventListener('change', function() { setIncludeMeta(this.checked); });
+      includeMetaQuickChk.addEventListener('change', function() { setIncludeMeta(this.checked); });
+      modalMetaChk.addEventListener('change', function() { setIncludeMeta(this.checked); });
+
+      toggleSettingsBtn.addEventListener('click', function() {
+        settingsPanel.classList.toggle('open');
+        toggleSettingsBtn.classList.toggle('active-toggle');
+      });
+
+      nameOrderSelect.addEventListener('change', function() { settings.order = this.value; saveSettings(); updateSampleFilename(); });
+      maxLenInput.addEventListener('input', function() {
+        settings.maxPartyLength = Number(this.value) || 28;
+        maxLenVal.textContent = String(settings.maxPartyLength);
+        saveSettings();
+        updateSampleFilename();
+      });
+      currencyStyleSelect.addEventListener('change', function() { settings.currencyStyle = this.value; saveSettings(); updateSampleFilename(); });
+      aliasesInput.addEventListener('input', function() { settings.customAliases = this.value; saveSettings(); updateSampleFilename(); });
+
+      // Helpers
+      function escapeHtml(str) {
+        return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function formatCurrency(val, cur) {
+        return new Intl.NumberFormat('it-IT', { style: 'currency', currency: cur || 'EUR' }).format(val || 0);
+      }
+
+      function formatDate(iso) {
+        if (!iso || iso.length < 10) return iso || '-';
+        var p = iso.slice(0, 10).split('-');
+        return p.length === 3 ? (p[2] + '/' + p[1] + '/' + p[0]) : iso;
+      }
+
+      function triggerDownload(blob, filename) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
+      }
+
+      // Filename builder (Windows/macOS/Linux safe + UdS + smart truncate)
+      var WIN_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+      function sanitizeOsSegment(input) {
+        return String(input || '')
+          .replace(/[\x00-\x1F\x7F]/g, ' ')
+          .replace(/[\/\\]/g, '-')
+          .replace(/[<>:"|?*]/g, '')
+          .replace(/[\r\n\t]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .replace(/\.+$/g, '')
+          .trim();
+      }
+      function stripDiacritics(str) {
+        return str.normalize ? str.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : str;
+      }
+      function formatPartyName(rawName) {
+        var cleaned = sanitizeOsSegment(rawName);
+        if (!cleaned) return 'Sconosciuto';
+        var norm = stripDiacritics(cleaned).toLowerCase().replace(/['’`]/g, ' ');
+        if (/\buniversita\s+del\s+sociale\b/i.test(norm)) return 'UdS';
+
+        if (settings.customAliases) {
+          var rules = settings.customAliases.split(/[\n;]+/);
+          for (var i = 0; i < rules.length; i++) {
+            var r = rules[i].trim();
+            if (!r) continue;
+            var eq = r.indexOf('=');
+            if (eq === -1) continue;
+            var pat = stripDiacritics(r.slice(0, eq).trim()).toLowerCase();
+            var ali = sanitizeOsSegment(r.slice(eq + 1).trim());
+            if (pat && ali && norm.indexOf(pat) !== -1) return ali;
+          }
+        }
+        var lim = Math.max(12, Math.min(80, settings.maxPartyLength || 28));
+        if (cleaned.length <= lim) return cleaned;
+        var sl = cleaned.slice(0, lim);
+        var ls = sl.lastIndexOf(' ');
+        var cut = ls >= Math.floor(lim * 0.55) ? sl.slice(0, ls) : sl;
+        return cut.replace(/[\s,.\-–]+$/g, '').trim() || sl.trim();
+      }
+      function buildPdfFilename(inv) {
+        var d = (inv.data || '').replace(/[^0-9]/g, '').slice(0, 8) || '00000000';
+        var mit = formatPartyName(inv.cedente.nome);
+        var dest = formatPartyName(inv.cessionario.nome);
+        var tipo = sanitizeOsSegment(inv.tipoLabel || inv.tipoCode || 'Fattura');
+        var num = sanitizeOsSegment(inv.numero || 'SN');
+        var numFmt = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(inv.totale || 0);
+        var cur = (inv.divisa && inv.divisa !== 'EUR') ? inv.divisa : (settings.currencyStyle === 'symbol' ? '€' : 'EUR');
+        var imp = sanitizeOsSegment(numFmt + ' ' + cur);
+
+        var partiesPart = 'da ' + mit + ' per ' + dest;
+        var docPart = (tipo + ' ' + num).trim();
+        var stem = settings.order === 'doc-first'
+          ? (d + ' - ' + docPart + ' - ' + partiesPart + ' (' + imp + ')')
+          : (d + ' - ' + partiesPart + ' - ' + docPart + ' (' + imp + ')');
+
+        stem = sanitizeOsSegment(stem).replace(/\s*-\s*-\s*/g, ' - ');
+        if (stem.length > 150) {
+          var suffix = ' (' + imp + ')';
+          stem = stem.slice(0, Math.max(40, 150 - suffix.length)).replace(/[\s\-.,]+$/g, '') + suffix;
+        }
+        if (!stem || WIN_RESERVED.test(stem)) stem = 'Fattura_' + (stem || d);
+        return stem + '.pdf';
+      }
+      function makeUniqueName(name, usedSet) {
+        var low = name.toLowerCase();
+        if (!usedSet.has(low)) { usedSet.add(low); return name; }
+        var dot = name.lastIndexOf('.');
+        var base = dot !== -1 ? name.slice(0, dot) : name;
+        var ext = dot !== -1 ? name.slice(dot) : '';
+        var n = 2;
+        while (usedSet.has((base + ' (' + n + ')' + ext).toLowerCase())) n++;
+        var u = base + ' (' + n + ')' + ext;
+        usedSet.add(u.toLowerCase());
+        return u;
+      }
+
+      function updateSampleFilename() {
+        var sampleInv = allInvoices[0] || {
+          data: '2026-03-15',
+          tipoCode: 'TD01',
+          tipoLabel: 'Fattura',
+          numero: '123/2026',
+          divisa: 'EUR',
+          totale: 1220,
+          cedente: { nome: 'Azienda Fornitrice Molto Lunga Servizi Generali Srl' },
+          cessionario: { nome: "UNIVERSITA' DEL SOCIALE SOCIETA' COOPERATIVA SOCIALE" }
+        };
+        filenamePreviewSample.textContent = buildPdfFilename(sampleInv);
+        if (currentPreview) {
+          document.getElementById('modalPdfName').textContent = 'Nome PDF: ' + buildPdfFilename(currentPreview);
+        }
+      }
+
+      // Parser XML + P7M (incluso ASN.1 chunk unwrapper)
+      function isSdiMetadataFile(lowerName) {
+        return /_(mt|metadato|rc|ns|mc|at|dt|ne)(_\d*)?\.xml$/i.test(lowerName) || /_metadato\.xml$/i.test(lowerName);
+      }
+      function isSupportedExt(lowerName) {
+        return lowerName.endsWith('.xml') || lowerName.endsWith('.p7m');
+      }
+      function stripControlChars(str) {
+        var out = '';
+        for (var i = 0; i < str.length; i++) {
+          var c = str.charCodeAt(i);
+          if (c === 9 || c === 10 || c === 13 || c >= 32) out += str[i];
+        }
+        return out;
+      }
+      function extractAsn1OctetPayload(bytes) {
+        var oid = [0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x07, 0x01];
+        var oidPos = -1;
+        for (var i = 0; i <= bytes.length - oid.length; i++) {
+          var ok = true;
+          for (var j = 0; j < oid.length; j++) {
+            if (bytes[i + j] !== oid[j]) { ok = false; break; }
+          }
+          if (ok) { oidPos = i + oid.length; break; }
+        }
+        if (oidPos === -1 || oidPos >= bytes.length || bytes[oidPos] !== 0xA0) return null;
+
+        function readLen(pos) {
+          if (pos >= bytes.length) return null;
+          var first = bytes[pos];
+          if (first === 0x80) return { len: -1, next: pos + 1, indef: true };
+          if ((first & 0x80) === 0) return { len: first, next: pos + 1, indef: false };
+          var nb = first & 0x7F;
+          if (nb === 0 || nb > 4 || pos + 1 + nb > bytes.length) return null;
+          var val = 0;
+          for (var k = 0; k < nb; k++) val = (val << 8) | bytes[pos + 1 + k];
+          return { len: val, next: pos + 1 + nb, indef: false };
+        }
+
+        var ctxLen = readLen(oidPos + 1);
+        if (!ctxLen) return null;
+        var chunks = [];
+
+        function collect(pos, limit) {
+          var p = pos;
+          while (p < limit && p < bytes.length) {
+            var tag = bytes[p];
+            if (tag === 0x00 && p + 1 < bytes.length && bytes[p + 1] === 0x00) return p + 2;
+            var l = readLen(p + 1);
+            if (!l) break;
+            if (tag === 0x04 && !l.indef) {
+              var end = Math.min(l.next + l.len, bytes.length);
+              chunks.push(bytes.subarray(l.next, end));
+              return end;
+            } else if (tag === 0x24) {
+              var innerLim = l.indef ? bytes.length : Math.min(l.next + l.len, bytes.length);
+              var inner = l.next;
+              while (inner < innerLim) {
+                if (l.indef && bytes[inner] === 0x00 && bytes[inner + 1] === 0x00) return inner + 2;
+                var np = collect(inner, innerLim);
+                if (np <= inner) break;
+                inner = np;
+              }
+              return inner;
+            } else break;
+          }
+          return p;
+        }
+
+        collect(ctxLen.next, bytes.length);
+        if (chunks.length === 0) return null;
+        var tot = 0;
+        for (var c = 0; c < chunks.length; c++) tot += chunks[c].length;
+        var res = new Uint8Array(tot);
+        var off = 0;
+        for (var c2 = 0; c2 < chunks.length; c2++) { res.set(chunks[c2], off); off += chunks[c2].length; }
+        return res;
+      }
+
+      function decodeBase64Bytes(text) {
+        var clean = text.replace(/[^A-Za-z0-9+/=]/g, '');
+        if (clean.length < 100 || clean.length % 4 !== 0) return null;
+        try {
+          var bin = atob(clean);
+          var arr = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+          return arr;
+        } catch (e) { return null; }
+      }
+
+      function extractCleanXmlFromStr(source) {
+        var startMatch = source.match(/<([a-zA-Z0-9_-]+:)?FatturaElettronica\b/i);
+        if (!startMatch) return null;
+        var startIdx = startMatch.index;
+        var prefix = startMatch[1] || '';
+        var endRegex = new RegExp('</' + prefix + 'FatturaElettronica>', 'i');
+        var endMatch = source.slice(startIdx).match(endRegex);
+        if (!endMatch) return null;
+        return stripControlChars(source.slice(startIdx, startIdx + endMatch.index + endMatch[0].length));
+      }
+
+      function decodeXmlBytes(bytes) {
+        var target = bytes;
+        if (bytes.length > 10 && bytes[0] === 0x30) {
+          var unwrapped = extractAsn1OctetPayload(bytes);
+          if (unwrapped && unwrapped.length > 50) target = unwrapped;
+        }
+        var latin = new TextDecoder('iso-8859-1').decode(target);
+        var xml = extractCleanXmlFromStr(latin);
+        if (!xml) {
+          var b64 = decodeBase64Bytes(latin);
+          if (b64) {
+            if (b64[0] === 0x30) {
+              var u2 = extractAsn1OctetPayload(b64);
+              target = u2 || b64;
+            } else target = b64;
+            var b64Lat = new TextDecoder('iso-8859-1').decode(target);
+            xml = extractCleanXmlFromStr(b64Lat);
+            if (xml && /encoding=["']utf-8["']/i.test(b64Lat.slice(0, 350))) {
+              var u8 = extractCleanXmlFromStr(new TextDecoder('utf-8', { fatal: false }).decode(target));
+              if (u8) xml = u8;
+            }
+            return xml;
+          }
+          return null;
+        }
+        var head = latin.slice(0, 350);
+        var isUtf8Decl = /encoding=["']utf-8["']/i.test(head);
+        var utf8Cand = new TextDecoder('utf-8', { fatal: false }).decode(target);
+        if (isUtf8Decl || (!/encoding=["']iso-8859/i.test(head) && utf8Cand.indexOf('\uFFFD') === -1)) {
+          var utf8Slice = extractCleanXmlFromStr(utf8Cand);
+          if (utf8Slice) xml = utf8Slice;
+        }
+        return xml;
+      }
+
+      function localTag(el) {
+        if (el.localName) return el.localName;
+        var n = el.nodeName || el.tagName || '';
+        return n.indexOf(':') !== -1 ? n.split(':').pop() : n;
+      }
+      function getText(parent, tag) {
+        if (!parent) return '';
+        var t = tag.toLowerCase();
+        var els = parent.getElementsByTagName('*');
+        for (var i = 0; i < els.length; i++) {
+          if (localTag(els[i]).toLowerCase() === t) return (els[i].textContent || '').trim();
+        }
+        return '';
+      }
+      function getEls(parent, tag) {
+        if (!parent) return [];
+        var t = tag.toLowerCase();
+        var res = [];
+        var els = parent.getElementsByTagName('*');
+        for (var i = 0; i < els.length; i++) {
+          if (localTag(els[i]).toLowerCase() === t) res.push(els[i]);
+        }
+        return res;
+      }
+      function normalizeTipo(raw) {
+        var c = String(raw || '').replace(/\uFFFD/g, '').replace(/[\x00-\x1F\x7F]/g, '').trim();
+        if (!c) return 'TD01';
+        var m = c.match(/^(TD\d{2})\b/i);
+        return m ? m[1].toUpperCase() : c.toUpperCase();
+      }
+      function inferDirection(p) {
+        var low = (p || '').toLowerCase();
+        if (low.indexOf('inviat') !== -1 || low.indexOf('emess') !== -1 || low.indexOf('attiv') !== -1) return 'Inviata';
+        if (low.indexOf('ricevut') !== -1 || low.indexOf('passiv') !== -1 || low.indexOf('acquist') !== -1) return 'Ricevuta';
+        return 'Altro';
+      }
+      function formatAddr(el) {
+        if (!el) return '';
+        var street = [getText(el, 'Indirizzo'), getText(el, 'NumeroCivico')].filter(Boolean).join(' ');
+        var prov = getText(el, 'Provincia');
+        var city = [getText(el, 'CAP'), getText(el, 'Comune'), prov ? '(' + prov + ')' : ''].filter(Boolean).join(' ');
+        var naz = getText(el, 'Nazione');
+        return [street, city, (naz && naz !== 'IT') ? naz : ''].filter(Boolean).join(', ');
+      }
+      function buildDedupeKey(inv) {
+        var party = (inv.piva || inv.controparte || '').toUpperCase().replace(/\s+/g, '');
+        var num = (inv.numero || '').toUpperCase().replace(/\s+/g, '');
+        return [inv.direzione, party, inv.tipoCode, num, inv.data || '', inv.totale.toFixed(2)].join('|');
+      }
+
+      async function parseInvoiceFile(file) {
+        if (file.size === 0) return { invoice: null, reason: 'File vuoto (0 byte)' };
+        var buffer = await file.arrayBuffer();
+        var bytes = new Uint8Array(buffer);
+        if (bytes.length >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4B) return { invoice: null, reason: 'Archivio ZIP' };
+
+        var xmlString = decodeXmlBytes(bytes);
+        if (!xmlString) return { invoice: null, reason: 'Tag FatturaElettronica non trovato' };
+
+        var parser = new DOMParser();
+        var doc = parser.parseFromString(xmlString, 'application/xml');
+        if (doc.querySelector('parsererror')) {
+          var fixed = xmlString.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;');
+          doc = parser.parseFromString(fixed, 'application/xml');
+          if (doc.querySelector('parsererror')) return { invoice: null, reason: 'XML malformato o P7M non decodificabile' };
+        }
+
+        var header = getEls(doc, 'FatturaElettronicaHeader')[0];
+        var body = getEls(doc, 'FatturaElettronicaBody')[0];
+        if (!header || !body) return { invoice: null, reason: 'Mancano Header o Body nel tracciato XML' };
+
+        var cedEl = getEls(header, 'CedentePrestatore')[0];
+        var cesEl = getEls(header, 'CessionarioCommittente')[0];
+        var trasmEl = getEls(header, 'DatiTrasmissione')[0];
+        var datiGenDoc = getEls(body, 'DatiGeneraliDocumento')[0];
+
+        var tipoCode = normalizeTipo(getText(datiGenDoc, 'TipoDocumento'));
+        var data = getText(datiGenDoc, 'Data');
+        var numero = getText(datiGenDoc, 'Numero');
+        var divisa = getText(datiGenDoc, 'Divisa') || 'EUR';
+        var causali = getEls(datiGenDoc, 'Causale').map(function(c) { return (c.textContent || '').trim(); }).filter(Boolean).join(' | ');
+        var relPath = file.webkitRelativePath || file.name;
+        var direzione = inferDirection(relPath);
+
+        var cedName = getText(cedEl, 'Denominazione') || (getText(cedEl, 'Nome') + ' ' + getText(cedEl, 'Cognome')).trim();
+        var cedPiva = getText(cedEl, 'IdCodice') || getText(cedEl, 'CodiceFiscale');
+        var cedReg = getText(cedEl, 'RegimeFiscale');
+
+        var cesName = getText(cesEl, 'Denominazione') || (getText(cesEl, 'Nome') + ' ' + getText(cesEl, 'Cognome')).trim();
+        var cesPiva = getText(cesEl, 'IdCodice') || getText(cesEl, 'CodiceFiscale');
+
+        var controparte = direzione === 'Inviata' ? (cesName || cedName) : (cedName || cesName);
+        var piva = direzione === 'Inviata' ? (cesPiva || cedPiva) : (cedPiva || cesPiva);
+
+        var imponibile = 0, iva = 0;
+        var riepilogoIva = getEls(body, 'DatiRiepilogo').map(function(r) {
+          var imp = parseFloat(getText(r, 'ImponibileImporto') || '0') || 0;
+          var tax = parseFloat(getText(r, 'Imposta') || '0') || 0;
+          var nat = getText(r, 'Natura');
+          var esig = getText(r, 'EsigibilitaIVA');
+          imponibile += imp;
+          iva += tax;
+          return {
+            aliquotaIVA: getText(r, 'AliquotaIVA') || '0',
+            natura: nat, naturaLabel: NATURA_MAP[nat] || nat,
+            imponibile: imp, imposta: tax,
+            esigibilita: esig, esigibilitaLabel: ESIGIBILITA_MAP[esig] || esig,
+            riferimentoNormativo: getText(r, 'RiferimentoNormativo')
+          };
+        });
+
+        var totDoc = parseFloat(getText(datiGenDoc, 'ImportoTotaleDocumento'));
+        var totale = !isNaN(totDoc) ? totDoc : (imponibile + iva);
+        var sign = tipoCode === 'TD04' ? -1 : 1;
+
+        var linee = getEls(body, 'DettaglioLinee').map(function(l) {
+          return {
+            numero: getText(l, 'NumeroLinea'),
+            descrizione: getText(l, 'Descrizione'),
+            quantita: getText(l, 'Quantita') || '1',
+            prezzoUnitario: parseFloat(getText(l, 'PrezzoUnitario') || '0') || 0,
+            prezzoTotale: parseFloat(getText(l, 'PrezzoTotale') || '0') || 0,
+            aliquotaIVA: getText(l, 'AliquotaIVA') || '0',
+            natura: getText(l, 'Natura')
+          };
+        });
+
+        var pagamenti = [];
+        getEls(body, 'DatiPagamento').forEach(function(dp) {
+          var cond = getText(dp, 'CondizioniPagamento');
+          getEls(dp, 'DettaglioPagamento').forEach(function(det) {
+            var mod = getText(det, 'ModalitaPagamento');
+            pagamenti.push({
+              condizioni: cond, condizioniLabel: CONDIZIONI_MAP[cond] || cond,
+              modalita: mod, modalitaLabel: MODALITA_MAP[mod] || mod,
+              dataScadenza: getText(det, 'DataScadenzaPagamento'),
+              importo: parseFloat(getText(det, 'ImportoPagamento') || '0') || 0,
+              beneficiario: getText(det, 'Beneficiario'),
+              istitutoFinanziario: getText(det, 'IstitutoFinanziario'),
+              iban: getText(det, 'IBAN'),
+              bic: getText(det, 'BIC'),
+              codicePagamento: getText(det, 'CodicePagamento')
+            });
+          });
+        });
+
+        var ritenute = getEls(datiGenDoc, 'DatiRitenuta').map(function(r) {
+          var t = getText(r, 'TipoRitenuta');
+          return {
+            tipo: t, tipoLabel: RITENUTA_MAP[t] || t,
+            importo: parseFloat(getText(r, 'ImportoRitenuta') || '0') || 0,
+            aliquota: getText(r, 'AliquotaRitenuta'),
+            causale: getText(r, 'CausalePagamento')
+          };
+        });
+
+        var casse = getEls(datiGenDoc, 'DatiCassaPrevidenziale').map(function(c) {
+          return {
+            tipo: getText(c, 'TipoCassa'),
+            aliquota: getText(c, 'AlCassa'),
+            importoContributo: parseFloat(getText(c, 'ImportoContributoCassa') || '0') || 0,
+            imponibileCassa: parseFloat(getText(c, 'ImponibileCassa') || '0') || 0,
+            aliquotaIVA: getText(c, 'AliquotaIVA')
+          };
+        });
+
+        var bolloEl = getEls(datiGenDoc, 'DatiBollo')[0];
+        var bollo = bolloEl ? {
+          bolloVirtuale: getText(bolloEl, 'BolloVirtuale'),
+          importoBollo: parseFloat(getText(bolloEl, 'ImportoBollo') || '0') || 0
+        } : null;
+
+        var scontiGlobali = getEls(datiGenDoc, 'ScontoMaggiorazione').map(function(s) {
+          return {
+            tipo: getText(s, 'Tipo') === 'MG' ? 'Maggiorazione' : 'Sconto',
+            percentuale: getText(s, 'Percentuale'),
+            importo: getText(s, 'Importo')
+          };
+        });
+
+        var riferimenti = [];
+        var datiGen = getEls(body, 'DatiGenerali')[0];
+        [
+          ['DatiOrdineAcquisto', 'Ordine acquisto'], ['DatiContratto', 'Contratto'],
+          ['DatiConvenzione', 'Convenzione'], ['DatiRicezione', 'Ricezione'],
+          ['DatiFattureCollegate', 'Fattura collegata'], ['DatiDDT', 'DDT']
+        ].forEach(function(pair) {
+          getEls(datiGen, pair[0]).forEach(function(el) {
+            var idDoc = getText(el, 'IdDocumento') || getText(el, 'NumeroDDT');
+            var dt = getText(el, 'Data') || getText(el, 'DataDDT');
+            var cig = getText(el, 'CodiceCIG');
+            var cup = getText(el, 'CodiceCUP');
+            var comm = getText(el, 'CodiceCommessaConvenzione');
+            if (idDoc || cig || cup || comm) {
+              riferimenti.push({ tipoRif: pair[1], idDocumento: idDoc, data: dt, codiceCIG: cig, codiceCUP: cup, codiceCommessa: comm });
+            }
+          });
+        });
+
+        var idTrEl = getEls(trasmEl, 'IdTrasmittente')[0];
+        var trasmissione = {
+          idTrasmittente: idTrEl ? (getText(idTrEl, 'IdPaese') + getText(idTrEl, 'IdCodice')) : '',
+          progressivoInvio: getText(trasmEl, 'ProgressivoInvio'),
+          formatoTrasmissione: getText(trasmEl, 'FormatoTrasmissione'),
+          codiceDestinatario: getText(trasmEl, 'CodiceDestinatario'),
+          pecDestinatario: getText(trasmEl, 'PECDestinatario')
+        };
+
+        var allegati = getEls(body, 'Allegati').map(function(a) {
+          return {
+            nome: getText(a, 'NomeAttachment') || 'allegato',
+            base64: getText(a, 'Attachment').replace(/\s+/g, '')
+          };
+        }).filter(function(a) { return a.base64.length > 0; });
+
+        return {
+          reason: 'OK',
+          invoice: {
+            id: relPath + '::' + numero + '::' + data + '::' + totale.toFixed(2),
+            fileName: file.name, path: relPath,
+            anno: data ? data.slice(0, 4) : 'N/D', data: data,
+            direzione: direzione, tipoCode: tipoCode, tipoLabel: TIPO_DOC_MAP[tipoCode] || tipoCode,
+            numero: numero, divisa: divisa, controparte: controparte, piva: piva,
+            cedente: { nome: cedName, piva: cedPiva, regimeFiscale: cedReg, regimeFiscaleLabel: REGIME_MAP[cedReg] || cedReg, indirizzo: formatAddr(cedEl) },
+            cessionario: { nome: cesName, piva: cesPiva, indirizzo: formatAddr(cesEl) },
+            imponibile: imponibile * sign, iva: iva * sign, totale: totale * sign,
+            causali: causali, linee: linee, riepilogoIva: riepilogoIva, pagamenti: pagamenti,
+            ritenute: ritenute, casse: casse, bollo: bollo, scontiGlobali: scontiGlobali,
+            riferimenti: riferimenti, trasmissione: trasmissione, allegati: allegati,
+            duplicates: [], xmlClean: xmlString
+          }
+        };
+      }
+
+      // Scansione file (solo XML/P7M parsati, gli altri solo contati!)
+      async function handleFileList(fileList) {
+        var files = Array.from(fileList || []);
+        if (files.length === 0) return;
+
+        selectedIds.clear();
+        lastClickedIdx = null;
+        onlyDupsLog = false;
+        showDupsOnlyBtn.classList.remove('active-toggle');
+        scanSummaryText.innerHTML = '<strong>Scansione in corso...</strong> Ricevuti ' + files.length + ' elementi.';
+
+        var parsed = [];
+        var seenKeys = Object.create(null);
+        var logs = [];
+        var countOk = 0, countDup = 0, countNonInv = 0, countMeta = 0, countErr = 0;
+
+        for (var i = 0; i < files.length; i++) {
+          var f = files[i];
+          var relPath = f.webkitRelativePath || f.name;
+          var low = f.name.toLowerCase();
+
+          if (isSdiMetadataFile(low)) { countMeta++; continue; }
+          if (!isSupportedExt(low)) { countNonInv++; continue; }
+
+          try {
+            var res = await parseInvoiceFile(f);
+            if (res.invoice) {
+              var inv = res.invoice;
+              var key = buildDedupeKey(inv);
+              if (seenKeys[key]) {
+                countDup++;
+                seenKeys[key].duplicates.push(relPath);
+                logs.push({
+                  type: 'dup',
+                  html: '<div class="log-dup">[DUPLICATO] ' + escapeHtml(relPath) + ' &rarr; già caricato come ' + escapeHtml(seenKeys[key].path) + '</div>'
+                });
+              } else {
+                seenKeys[key] = inv;
+                parsed.push(inv);
+                countOk++;
+                logs.push({
+                  type: 'ok',
+                  html: '<div class="log-ok">[OK - ' + inv.direzione + '] ' + escapeHtml(relPath) + ' &rarr; ' + escapeHtml(inv.controparte) + ' (n. ' + escapeHtml(inv.numero) + ')</div>'
+                });
+              }
+            } else {
+              countErr++;
+              logs.push({
+                type: 'err',
+                html: '<div class="log-err">[ERRORE - ' + escapeHtml(res.reason) + '] ' + escapeHtml(relPath) + '</div>'
+              });
+            }
+          } catch (err) {
+            countErr++;
+            logs.push({
+              type: 'err',
+              html: '<div class="log-err">[ERRORE - ' + escapeHtml(err.message) + '] ' + escapeHtml(relPath) + '</div>'
+            });
+          }
+        }
+
+        allInvoices = parsed;
+        logEntries = logs;
+
+        toggleLogBtn.disabled = logs.length === 0;
+        toggleLogBtn.textContent = 'Log fatture (' + logs.length + ')';
+        showDupsOnlyBtn.disabled = countDup === 0;
+        showDupsOnlyBtn.textContent = 'Solo duplicati (' + countDup + ')';
+        toggleVatBtn.disabled = parsed.length === 0;
+        renderLogBox();
+
+        scanSummaryText.innerHTML =
+          '<strong>Scansionati ' + files.length + ' file:</strong> ' +
+          '<span class="log-ok"><strong>' + countOk + '</strong> fatture uniche</span> · ' +
+          '<span class="log-dup"><strong>' + countDup + '</strong> duplicati esclusi</span> · ' +
+          '<span><strong>' + countNonInv + '</strong> altri file non XML/P7M trovati (ignorati)</span>' +
+          (countMeta > 0 ? ' · <span><strong>' + countMeta + '</strong> metadati SdI ignorati</span>' : '') +
+          (countErr > 0 ? ' · <span class="log-err"><strong>' + countErr + '</strong> errori XML/P7M</span>' : '');
+
+        populateFilterDropdowns();
+        applyFilters();
+        updateSampleFilename();
+        exportCsvBtn.disabled = allInvoices.length === 0;
+      }
+
+      function renderLogBox() {
+        var entries = onlyDupsLog ? logEntries.filter(function(e) { return e.type === 'dup'; }) : logEntries;
+        scanLogBox.innerHTML = entries.length === 0
+          ? 'Nessuna voce da mostrare.'
+          : entries.map(function(e) { return e.html; }).join('');
+      }
+
+      toggleLogBtn.addEventListener('click', function() {
+        scanLogBox.classList.toggle('open');
+      });
+      showDupsOnlyBtn.addEventListener('click', function() {
+        onlyDupsLog = !onlyDupsLog;
+        showDupsOnlyBtn.classList.toggle('active-toggle', onlyDupsLog);
+        scanLogBox.classList.add('open');
+        renderLogBox();
+      });
+      toggleVatBtn.addEventListener('click', function() {
+        vatBreakdownBox.classList.toggle('open');
+        toggleVatBtn.classList.toggle('active-toggle');
+        renderVatBreakdown();
+      });
+
+      function renderVatBreakdown() {
+        if (!vatBreakdownBox.classList.contains('open')) return;
+        var sel = filteredInvoices.filter(function(i) { return selectedIds.has(i.id); });
+        var src = sel.length > 0 ? sel : filteredInvoices;
+        var map = Object.create(null);
+        src.forEach(function(inv) {
+          var sign = inv.tipoCode === 'TD04' ? -1 : 1;
+          inv.riepilogoIva.forEach(function(r) {
+            var k = inv.direzione + '|' + r.aliquotaIVA + '|' + (r.natura || '');
+            if (!map[k]) map[k] = { dir: inv.direzione, ali: r.aliquotaIVA, nat: r.natura, count: 0, imp: 0, tax: 0 };
+            map[k].count += 1;
+            map[k].imp += r.imponibile * sign;
+            map[k].tax += r.imposta * sign;
+          });
+        });
+        var rows = Object.keys(map).map(function(k) { return map[k]; });
+        if (rows.length === 0) {
+          vatBreakdownBox.innerHTML = '<div style="font-size:0.8rem; color:var(--muted);">Nessun riepilogo IVA disponibile.</div>';
+          return;
+        }
+        vatBreakdownBox.innerHTML =
+          '<div style="font-size:0.76rem; font-weight:700; text-transform:uppercase; color:var(--muted); margin-bottom:6px;">Riepilogo Imponibile e IVA (' + (sel.length > 0 ? sel.length + ' selezionate' : filteredInvoices.length + ' filtrate') + ')</div>' +
+          '<table style="font-size:0.8rem;"><thead><tr><th>Direzione</th><th>Aliquota</th><th>Natura</th><th class="num">Righe</th><th class="num">Imponibile</th><th class="num">IVA</th></tr></thead><tbody>' +
+          rows.map(function(r) {
+            return '<tr><td>' + r.dir + '</td><td>' + r.ali + '%</td><td>' + (r.nat || '-') + '</td><td class="num">' + r.count + '</td><td class="num">' + formatCurrency(r.imp) + '</td><td class="num">' + formatCurrency(r.tax) + '</td></tr>';
+          }).join('') +
+          '</tbody></table>';
+      }
+
+      function populateFilterDropdowns() {
+        var years = Array.from(new Set(allInvoices.map(function(i) { return i.anno; }))).sort().reverse();
+        yearFilter.innerHTML = '<option value="">Tutti gli anni</option>' +
+          years.map(function(y) { return '<option value="' + y + '">' + y + '</option>'; }).join('');
+        var types = Array.from(new Set(allInvoices.map(function(i) { return i.tipoCode; }))).sort();
+        typeFilter.innerHTML = '<option value="">Tutti i tipi</option>' +
+          types.map(function(t) { return '<option value="' + t + '">' + t + ' - ' + (TIPO_DOC_MAP[t] || t) + '</option>'; }).join('');
+      }
+
+      function applyFilters() {
+        var q = searchInput.value.trim().toLowerCase();
+        var y = yearFilter.value;
+        var d = dirFilter.value;
+        var t = typeFilter.value;
+        var df = dateFromInput.value;
+        var dt = dateToInput.value;
+
+        filteredInvoices = allInvoices.filter(function(inv) {
+          if (y && inv.anno !== y) return false;
+          if (d && inv.direzione !== d) return false;
+          if (t && inv.tipoCode !== t) return false;
+          if (df && inv.data && inv.data < df) return false;
+          if (dt && inv.data && inv.data > dt) return false;
+          if (q) {
+            var refs = inv.riferimenti.map(function(r) { return (r.codiceCIG || '') + ' ' + (r.codiceCUP || '') + ' ' + (r.idDocumento || ''); }).join(' ');
+            var ibans = inv.pagamenti.map(function(p) { return p.iban || ''; }).join(' ');
+            var hay = (inv.controparte + ' ' + inv.piva + ' ' + inv.numero + ' ' + inv.causali + ' ' + inv.fileName + ' ' + refs + ' ' + ibans).toLowerCase();
+            if (hay.indexOf(q) === -1) return false;
+          }
+          return true;
+        });
+
+        sortInvoices();
+        renderTable();
+        updateKpis();
+        updateSelectionUi();
+        renderVatBreakdown();
+        exportAllFilteredPdfBtn.disabled = filteredInvoices.length === 0;
+      }
+
+      function sortInvoices() {
+        filteredInvoices.sort(function(a, b) {
+          var vA = a[sortCol], vB = b[sortCol];
+          if (typeof vA === 'string') return sortAsc ? vA.localeCompare(vB) : vB.localeCompare(vA);
+          return sortAsc ? vA - vB : vB - vA;
+        });
+      }
+
+      function renderTable() {
+        if (filteredInvoices.length === 0) {
+          tableBody.innerHTML = '<tr><td colspan="11" class="empty-state">Nessuna fattura da mostrare con i filtri attuali.</td></tr>';
+          return;
+        }
+        tableBody.innerHTML = filteredInvoices.map(function(inv, idx) {
+          var checked = selectedIds.has(inv.id);
+          var dirCls = inv.direzione === 'Inviata' ? 'dir-inviata' : (inv.direzione === 'Ricevuta' ? 'dir-ricevuta' : 'dir-altro');
+          var dupNote = (inv.duplicates && inv.duplicates.length > 0)
+            ? '<span class="dup-note" title="Copie duplicate: ' + escapeHtml(inv.duplicates.join(', ')) + '">· ' + inv.duplicates.length + ' copie</span>'
+            : '';
+          return '<tr class="' + (checked ? 'selected-row' : '') + '">' +
+            '<td class="check-cell"><input type="checkbox" class="row-chk" data-idx="' + idx + '" ' + (checked ? 'checked' : '') + ' /></td>' +
+            '<td class="mono">' + formatDate(inv.data) + '</td>' +
+            '<td><span class="' + dirCls + '">' + inv.direzione + '</span></td>' +
+            '<td class="mono" title="' + escapeHtml(inv.tipoLabel) + '">' + escapeHtml(inv.tipoCode) + '</td>' +
+            '<td><strong>' + escapeHtml(inv.numero) + '</strong>' + dupNote + '</td>' +
+            '<td>' + escapeHtml(inv.controparte) + '</td>' +
+            '<td class="mono">' + escapeHtml(inv.piva || '-') + '</td>' +
+            '<td class="num mono">' + formatCurrency(inv.imponibile, inv.divisa) + '</td>' +
+            '<td class="num mono">' + formatCurrency(inv.iva, inv.divisa) + '</td>' +
+            '<td class="num mono"><strong>' + formatCurrency(inv.totale, inv.divisa) + '</strong></td>' +
+            '<td class="num" style="white-space:nowrap;">' +
+              '<button type="button" class="secondary btn-sm" onclick="window.__openInv(' + idx + ')">Apri</button> ' +
+              '<button type="button" class="secondary btn-sm" style="color:var(--primary);" onclick="window.__pdfInv(' + idx + ')">PDF</button>' +
+            '</td>' +
+          '</tr>';
+        }).join('');
+      }
+
+      function updateKpis() {
+        var totInv = 0, totRic = 0, totImp = 0, totIva = 0;
+        filteredInvoices.forEach(function(inv) {
+          if (inv.direzione === 'Inviata') totInv += inv.totale;
+          else if (inv.direzione === 'Ricevuta') totRic += inv.totale;
+          totImp += inv.imponibile;
+          totIva += inv.iva;
+        });
+        document.getElementById('kpiCount').textContent = String(filteredInvoices.length);
+        document.getElementById('kpiSubCount').textContent = allInvoices.length + ' fatture uniche · ' + selectedIds.size + ' selezionate';
+        document.getElementById('kpiInviate').textContent = formatCurrency(totInv);
+        document.getElementById('kpiRicevute').textContent = formatCurrency(totRic);
+        document.getElementById('kpiSaldo').textContent = formatCurrency(totInv - totRic);
+        document.getElementById('kpiVatSub').textContent = 'Imponibile ' + formatCurrency(totImp) + ' · IVA ' + formatCurrency(totIva);
+      }
+
+      function updateSelectionUi() {
+        var visSel = filteredInvoices.filter(function(inv) { return selectedIds.has(inv.id); });
+        headerSelectAll.checked = filteredInvoices.length > 0 && visSel.length === filteredInvoices.length;
+        headerSelectAll.indeterminate = visSel.length > 0 && visSel.length < filteredInvoices.length;
+
+        if (visSel.length > 0) {
+          selectionBar.classList.add('open');
+          selectionCountLabel.textContent = visSel.length + (visSel.length === 1 ? ' fattura selezionata' : ' fatture selezionate');
+          var sum = visSel.reduce(function(a, i) { return a + i.totale; }, 0);
+          selectionTotalLabel.textContent = 'Totale: ' + formatCurrency(sum);
+          document.getElementById('exportSelectedZipBtn').textContent = visSel.length === 1 ? 'Esporta PDF' : 'Esporta ' + visSel.length + ' PDF (.zip)';
+          document.getElementById('exportSelectedIndividualBtn').style.display = visSel.length > 1 ? 'inline-flex' : 'none';
+        } else {
+          selectionBar.classList.remove('open');
+        }
+        document.getElementById('kpiSubCount').textContent = allInvoices.length + ' fatture uniche · ' + selectedIds.size + ' selezionate';
+      }
+
+      // Gmail-style Shift+Click range selection
+      tableBody.addEventListener('click', function(e) {
+        var chk = e.target.closest ? e.target.closest('.row-chk') : null;
+        if (!chk) return;
+        var idx = Number(chk.getAttribute('data-idx'));
+        var inv = filteredInvoices[idx];
+        if (!inv) return;
+        var willCheck = chk.checked;
+
+        if (e.shiftKey && lastClickedIdx !== null) {
+          if (window.getSelection) window.getSelection().removeAllRanges();
+          var start = Math.min(lastClickedIdx, idx);
+          var end = Math.max(lastClickedIdx, idx);
+          for (var i = start; i <= end; i++) {
+            if (filteredInvoices[i]) {
+              if (willCheck) selectedIds.add(filteredInvoices[i].id);
+              else selectedIds.delete(filteredInvoices[i].id);
+            }
+          }
+          renderTable();
+        } else {
+          if (willCheck) selectedIds.add(inv.id);
+          else selectedIds.delete(inv.id);
+          var tr = chk.closest('tr');
+          if (tr) tr.classList.toggle('selected-row', willCheck);
+        }
+        lastClickedIdx = idx;
+        updateSelectionUi();
+        renderVatBreakdown();
+      });
+
+      headerSelectAll.addEventListener('change', function() {
+        var allSelected = filteredInvoices.length > 0 && filteredInvoices.every(function(i) { return selectedIds.has(i.id); });
+        filteredInvoices.forEach(function(i) {
+          if (allSelected) selectedIds.delete(i.id);
+          else selectedIds.add(i.id);
+        });
+        lastClickedIdx = null;
+        renderTable();
+        updateSelectionUi();
+        renderVatBreakdown();
+      });
+
+      document.getElementById('invertSelBtn').addEventListener('click', function() {
+        filteredInvoices.forEach(function(i) {
+          if (selectedIds.has(i.id)) selectedIds.delete(i.id);
+          else selectedIds.add(i.id);
+        });
+        renderTable();
+        updateSelectionUi();
+        renderVatBreakdown();
+      });
+
+      document.getElementById('clearSelBtn').addEventListener('click', function() {
+        selectedIds.clear();
+        lastClickedIdx = null;
+        renderTable();
+        updateSelectionUi();
+        renderVatBreakdown();
+      });
+
+      // Pure-JS Vector PDF 1.4 Generator
+      var WINANSI_SPECIAL = {
+        0x20AC: 0x80, 0x201A: 0x82, 0x0192: 0x83, 0x201E: 0x84, 0x2026: 0x85,
+        0x2020: 0x86, 0x2021: 0x87, 0x02C6: 0x88, 0x2030: 0x89, 0x0160: 0x8A,
+        0x2039: 0x8B, 0x0152: 0x8C, 0x017D: 0x8E, 0x2018: 0x91, 0x2019: 0x92,
+        0x201C: 0x93, 0x201D: 0x94, 0x2022: 0x95, 0x2013: 0x96, 0x2014: 0x97,
+        0x02DC: 0x98, 0x2122: 0x99, 0x0161: 0x9A, 0x203A: 0x9B, 0x0153: 0x9C,
+        0x017E: 0x9E, 0x0178: 0x9F
+      };
+      function pdfEsc(str) {
+        var text = String(str || '');
+        var out = '';
+        for (var i = 0; i < text.length; i++) {
+          var c = text.charCodeAt(i);
+          var b = 63;
+          if (c >= 32 && c <= 126) b = c;
+          else if (c >= 0xA0 && c <= 0xFF) b = c;
+          else if (WINANSI_SPECIAL[c] !== undefined) b = WINANSI_SPECIAL[c];
+          else if (c === 9 || c === 10 || c === 13) b = 32;
+          else if (text[i].normalize) {
+            var f = text[i].normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            if (f && f.charCodeAt(0) >= 32 && f.charCodeAt(0) <= 126) b = f.charCodeAt(0);
+          }
+          if (b === 40 || b === 41 || b === 92) out += '\\' + String.fromCharCode(b);
+          else if (b >= 32 && b <= 126) out += String.fromCharCode(b);
+          else out += '\\' + b.toString(8).padStart(3, '0');
+        }
+        return out;
+      }
+      function estWidth(text, size, bold) {
+        var w = 0;
+        for (var i = 0; i < text.length; i++) {
+          var ch = text[i], code = ch.charCodeAt(0);
+          if (ch === ' ') w += 0.278;
+          else if ('iljtfrI!|.,:;()\'"`[]'.indexOf(ch) !== -1) w += (bold ? 0.31 : 0.28);
+          else if ('mwMW@%€'.indexOf(ch) !== -1) w += (bold ? 0.88 : 0.83);
+          else if (code >= 48 && code <= 57) w += 0.556;
+          else if (code >= 65 && code <= 90) w += (bold ? 0.72 : 0.68);
+          else w += (bold ? 0.56 : 0.53);
+        }
+        return w * size;
+      }
+      function wrapTxt(text, maxW, size, bold) {
+        var clean = String(text || '').replace(/\r/g, '').trim();
+        if (!clean) return [];
+        var paras = clean.split('\n'), lines = [];
+        for (var p = 0; p < paras.length; p++) {
+          var words = paras[p].trim().split(/\s+/).filter(Boolean);
+          var cur = '';
+          for (var w = 0; w < words.length; w++) {
+            var word = words[w];
+            var cand = cur ? (cur + ' ' + word) : word;
+            if (estWidth(cand, size, bold) <= maxW) { cur = cand; }
+            else {
+              if (cur) { lines.push(cur); cur = ''; }
+              if (estWidth(word, size, bold) > maxW) {
+                var chunk = '';
+                for (var k = 0; k < word.length; k++) {
+                  if (estWidth(chunk + word[k], size, bold) > maxW && chunk) { lines.push(chunk); chunk = word[k]; }
+                  else chunk += word[k];
+                }
+                cur = chunk;
+              } else cur = word;
+            }
+          }
+          if (cur) lines.push(cur);
+        }
+        return lines;
+      }
+      function fmtEurPdf(val, cur) {
+        var num = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val || 0);
+        var sym = (!cur || cur === 'EUR') ? '€' : cur;
+        return sym + ' ' + num;
+      }
+
+      function generateInvoicePdf(inv, includeMeta) {
+        var PW = 595.28, PH = 841.89, MX = 38, MT = 42, MB = 44, CW = PW - MX * 2;
+        var pages = [], cur = '', y = PH - MT;
+
+        function dText(txt, x, yy, sz, bold, col, align) {
+          col = col || [0.06, 0.09, 0.16];
+          var fk = bold ? 'F2' : 'F1';
+          var dx = align === 'right' ? (x - estWidth(txt, sz, bold)) : x;
+          cur += 'BT /' + fk + ' ' + sz.toFixed(2) + ' Tf ' + col[0].toFixed(3) + ' ' + col[1].toFixed(3) + ' ' + col[2].toFixed(3) + ' rg 1 0 0 1 ' + dx.toFixed(2) + ' ' + yy.toFixed(2) + ' Tm (' + pdfEsc(txt) + ') Tj ET\n';
+        }
+        function dRect(x, yTop, w, h, fill, stroke, lw) {
+          var yb = yTop - h; lw = lw || 0.6;
+          if (fill && stroke) cur += fill.map(function(v){return v.toFixed(3);}).join(' ') + ' rg ' + stroke.map(function(v){return v.toFixed(3);}).join(' ') + ' RG ' + lw.toFixed(2) + ' w ' + x.toFixed(2) + ' ' + yb.toFixed(2) + ' ' + w.toFixed(2) + ' ' + h.toFixed(2) + ' re B\n';
+          else if (fill) cur += fill.map(function(v){return v.toFixed(3);}).join(' ') + ' rg ' + x.toFixed(2) + ' ' + yb.toFixed(2) + ' ' + w.toFixed(2) + ' ' + h.toFixed(2) + ' re f\n';
+          else if (stroke) cur += stroke.map(function(v){return v.toFixed(3);}).join(' ') + ' RG ' + lw.toFixed(2) + ' w ' + x.toFixed(2) + ' ' + yb.toFixed(2) + ' ' + w.toFixed(2) + ' ' + h.toFixed(2) + ' re S\n';
+        }
+        function dLine(x1, y1, x2, y2, col, lw) {
+          col = col || [0.88, 0.9, 0.94]; lw = lw || 0.6;
+          cur += col.map(function(v){return v.toFixed(3);}).join(' ') + ' RG ' + lw.toFixed(2) + ' w ' + x1.toFixed(2) + ' ' + y1.toFixed(2) + ' m ' + x2.toFixed(2) + ' ' + y2.toFixed(2) + ' l S\n';
+        }
+        function startPage(cont) {
+          cur = ''; y = PH - MT;
+          if (cont) {
+            dText(inv.tipoLabel + ' n. ' + inv.numero + ' del ' + formatDate(inv.data) + ' (continua)', MX, y, 8.5, true, [0.39, 0.45, 0.55]);
+            y -= 10; dLine(MX, y, PW - MX, y); y -= 14;
+          }
+        }
+        function ensure(need) {
+          if (y - need < MB) { pages.push(cur); startPage(true); }
+        }
+
+        startPage(false);
+        dText((inv.tipoLabel || inv.tipoCode) + ' n. ' + (inv.numero || '-'), MX, y - 2, 15, true);
+        dText(fmtEurPdf(inv.totale, inv.divisa), PW - MX, y - 2, 14, true, [0.12, 0.25, 0.69], 'right');
+        y -= 18;
+        dText('Data documento: ' + formatDate(inv.data) + '  |  Direzione: ' + inv.direzione + '  |  Divisa: ' + inv.divisa, MX, y, 9, false, [0.39, 0.45, 0.55]);
+        y -= 10;
+        dLine(MX, y, PW - MX, y, [0.12, 0.25, 0.69], 1.2);
+        y -= 14;
+
+        var gap = 12, bw = (CW - gap) / 2;
+        var cedNL = wrapTxt(inv.cedente.nome || '-', bw - 18, 9.5, true);
+        var cedAL = wrapTxt(inv.cedente.indirizzo || '-', bw - 18, 8.2, false);
+        var cesNL = wrapTxt(inv.cessionario.nome || '-', bw - 18, 9.5, true);
+        var cesAL = wrapTxt(inv.cessionario.indirizzo || '-', bw - 18, 8.2, false);
+        var cedEx = inv.cedente.regimeFiscaleLabel ? 11 : 0;
+        var bh = Math.max(26 + cedNL.length * 12 + 12 + cedAL.length * 10 + cedEx, 26 + cesNL.length * 12 + 12 + cesAL.length * 10) + 10;
+        ensure(bh + 8);
+        var topBY = y;
+        dRect(MX, topBY, bw, bh, [0.98, 0.985, 0.992], [0.85, 0.88, 0.92]);
+        dRect(MX + bw + gap, topBY, bw, bh, [0.98, 0.985, 0.992], [0.85, 0.88, 0.92]);
+
+        var ly = topBY - 14;
+        dText('CEDENTE / PRESTATORE (MITTENTE)', MX + 9, ly, 7.2, true, [0.39, 0.45, 0.55]); ly -= 13;
+        cedNL.forEach(function(l) { dText(l, MX + 9, ly, 9.5, true); ly -= 12; });
+        dText('P.IVA / C.F.: ' + (inv.cedente.piva || '-'), MX + 9, ly, 8.3, false); ly -= 11;
+        if (inv.cedente.regimeFiscaleLabel) {
+          var rl = wrapTxt('Regime: ' + inv.cedente.regimeFiscale + ' - ' + inv.cedente.regimeFiscaleLabel, bw - 18, 8, false)[0] || '';
+          dText(rl, MX + 9, ly, 8, false, [0.3, 0.35, 0.43]); ly -= 11;
+        }
+        cedAL.forEach(function(l) { dText(l, MX + 9, ly, 8.2, false, [0.39, 0.45, 0.55]); ly -= 10; });
+
+        var ry = topBY - 14, rx0 = MX + bw + gap + 9;
+        dText('CESSIONARIO / COMMITTENTE (DESTINATARIO)', rx0, ry, 7.2, true, [0.39, 0.45, 0.55]); ry -= 13;
+        cesNL.forEach(function(l) { dText(l, rx0, ry, 9.5, true); ry -= 12; });
+        dText('P.IVA / C.F.: ' + (inv.cessionario.piva || '-'), rx0, ry, 8.3, false); ry -= 11;
+        cesAL.forEach(function(l) { dText(l, rx0, ry, 8.2, false, [0.39, 0.45, 0.55]); ry -= 10; });
+        y = topBY - bh - 12;
+
+        if (inv.causali) {
+          var cl = wrapTxt('Causale: ' + inv.causali, CW - 16, 8.5, false);
+          var ch = cl.length * 11 + 10;
+          ensure(ch + 6);
+          dRect(MX, y, CW, ch, [0.97, 0.98, 0.99], [0.88, 0.9, 0.94], 0.5);
+          var cy = y - 13;
+          cl.forEach(function(line) { dText(line, MX + 8, cy, 8.5, false, [0.2, 0.25, 0.33]); cy -= 11; });
+          y -= ch + 10;
+        }
+
+        var cW = { num: 26, desc: 235, qty: 48, unit: 72, iva: 46, tot: CW - (26 + 235 + 48 + 72 + 46) };
+        function drawTH() {
+          ensure(24);
+          dRect(MX, y, CW, 20, [0.94, 0.96, 0.98], [0.82, 0.85, 0.9]);
+          var ty = y - 13, cx = MX;
+          dText('#', cx + 5, ty, 8, true, [0.3, 0.36, 0.46]); cx += cW.num;
+          dText('Descrizione', cx + 5, ty, 8, true, [0.3, 0.36, 0.46]); cx += cW.desc;
+          dText('Q.ta', cx + cW.qty - 5, ty, 8, true, [0.3, 0.36, 0.46], 'right'); cx += cW.qty;
+          dText('Prezzo Unit.', cx + cW.unit - 5, ty, 8, true, [0.3, 0.36, 0.46], 'right'); cx += cW.unit;
+          dText('IVA %', cx + cW.iva - 5, ty, 8, true, [0.3, 0.36, 0.46], 'right'); cx += cW.iva;
+          dText('Totale', cx + cW.tot - 5, ty, 8, true, [0.3, 0.36, 0.46], 'right');
+          y -= 20;
+        }
+        drawTH();
+
+        if (inv.linee.length === 0) {
+          ensure(22);
+          dRect(MX, y, CW, 22, null, [0.88, 0.9, 0.94], 0.5);
+          dText('Nessuna riga dettaglio presente.', MX + 8, y - 14, 8.5, false, [0.45, 0.5, 0.58]);
+          y -= 22;
+        } else {
+          inv.linee.forEach(function(l, idx) {
+            var dls = wrapTxt(l.descrizione || '-', cW.desc - 10, 8.2, false);
+            var rh = Math.max(1, dls.length) * 10.5 + 9;
+            if (y - rh < MB) { ensure(rh + 22); drawTH(); }
+            dRect(MX, y, CW, rh, idx % 2 === 1 ? [0.985, 0.99, 0.995] : null, [0.88, 0.9, 0.94], 0.4);
+            var ty = y - 12, cx = MX;
+            dText(l.numero || String(idx + 1), cx + 5, ty, 8.2, false, [0.35, 0.4, 0.5]); cx += cW.num;
+            dls.forEach(function(dl, di) { dText(dl, cx + 5, ty - di * 10.5, 8.2, false); }); cx += cW.desc;
+            dText(l.quantita || '1', cx + cW.qty - 5, ty, 8.2, false, [0.2, 0.25, 0.33], 'right'); cx += cW.qty;
+            dText(fmtEurPdf(l.prezzoUnitario, inv.divisa), cx + cW.unit - 5, ty, 8.2, false, [0.2, 0.25, 0.33], 'right'); cx += cW.unit;
+            dText(l.natura ? (l.aliquotaIVA + '% (' + l.natura + ')') : (l.aliquotaIVA + '%'), cx + cW.iva - 5, ty, 8.2, false, [0.2, 0.25, 0.33], 'right'); cx += cW.iva;
+            dText(fmtEurPdf(l.prezzoTotale, inv.divisa), cx + cW.tot - 5, ty, 8.2, true, [0.06, 0.09, 0.16], 'right');
+            y -= rh;
+          });
+        }
+        y -= 12;
+
+        var totRows = [
+          { l: 'Imponibile totale:', v: fmtEurPdf(inv.imponibile, inv.divisa) },
+          { l: 'Imposta (IVA):', v: fmtEurPdf(inv.iva, inv.divisa) }
+        ];
+        if (inv.bollo && inv.bollo.importoBollo > 0) totRows.push({ l: 'Imposta di bollo:', v: fmtEurPdf(inv.bollo.importoBollo, inv.divisa) });
+        if (inv.ritenute.length > 0) totRows.push({ l: 'Ritenuta d’acconto:', v: fmtEurPdf(inv.ritenute.reduce(function(s, r){return s+r.importo;}, 0), inv.divisa) });
+        totRows.push({ l: 'TOTALE DOCUMENTO:', v: fmtEurPdf(inv.totale, inv.divisa), b: true });
+
+        var tw = 240, tx = PW - MX - tw, th = totRows.length * 18 + 8;
+        ensure(th + 10);
+        dRect(tx, y, tw, th, [0.98, 0.985, 0.992], [0.82, 0.85, 0.9]);
+        var tty = y - 14;
+        totRows.forEach(function(tr, idx) {
+          if (idx === totRows.length - 1) dLine(tx + 8, tty + 11, tx + tw - 8, tty + 11, [0.75, 0.8, 0.88], 0.8);
+          dText(tr.l, tx + 10, tty, tr.b ? 9.5 : 8.5, !!tr.b, tr.b ? [0.06, 0.09, 0.16] : [0.35, 0.4, 0.5]);
+          dText(tr.v, tx + tw - 10, tty, tr.b ? 10 : 8.5, true, tr.b ? [0.12, 0.25, 0.69] : [0.06, 0.09, 0.16], 'right');
+          tty -= 18;
+        });
+        y -= th + 16;
+
+        if (includeMeta) {
+          function secHead(t) {
+            ensure(26);
+            dRect(MX, y, CW, 18, [0.93, 0.95, 0.98], [0.82, 0.85, 0.9], 0.5);
+            dText(t, MX + 8, y - 12.5, 8.2, true, [0.12, 0.25, 0.69]);
+            y -= 22;
+          }
+          function metaLines(arr) {
+            arr.forEach(function(item) {
+              var ls = wrapTxt(item, CW - 14, 8, false);
+              ensure(ls.length * 10.5 + 3);
+              ls.forEach(function(l) { dText(l, MX + 6, y, 8, false, [0.18, 0.22, 0.3]); y -= 10.5; });
+              y -= 2.5;
+            });
+            y -= 6;
+          }
+
+          ensure(34);
+          dLine(MX, y + 4, PW - MX, y + 4, [0.75, 0.8, 0.88], 0.8);
+          dText('METADATI ESTRATTI DAL TRACCIATO FATTURAPA', MX, y - 9, 9.5, true, [0.15, 0.2, 0.3]);
+          y -= 20;
+
+          secHead('1. Riepilogo Aliquote IVA ed Esigibilità');
+          metaLines(inv.riepilogoIva.length ? inv.riepilogoIva.map(function(v) {
+            return '• Aliquota ' + v.aliquotaIVA + '% — Imponibile: ' + fmtEurPdf(v.imponibile, inv.divisa) + ', Imposta: ' + fmtEurPdf(v.imposta, inv.divisa) +
+              (v.natura ? ' | Natura: ' + v.natura + ' (' + v.naturaLabel + ')' : '') +
+              (v.esigibilita ? ' | Esigibilità: ' + v.esigibilita + ' (' + v.esigibilitaLabel + ')' : '') +
+              (v.riferimentoNormativo ? ' | Rif.: ' + v.riferimentoNormativo : '');
+          }) : ['Nessun blocco DatiRiepilogo presente.']);
+
+          secHead('2. Condizioni e Modalità di Pagamento');
+          metaLines(inv.pagamenti.length ? inv.pagamenti.map(function(p) {
+            return '• ' + [
+              'Modalità: ' + (p.modalitaLabel || p.modalita || '-'),
+              p.condizioniLabel ? 'Condizioni: ' + p.condizioniLabel : '',
+              'Importo: ' + fmtEurPdf(p.importo, inv.divisa),
+              p.dataScadenza ? 'Scadenza: ' + formatDate(p.dataScadenza) : '',
+              p.iban ? 'IBAN: ' + p.iban : '',
+              p.bic ? 'BIC: ' + p.bic : '',
+              p.istitutoFinanziario ? 'Istituto: ' + p.istitutoFinanziario : '',
+              p.beneficiario ? 'Beneficiario: ' + p.beneficiario : ''
+            ].filter(Boolean).join(' | ');
+          }) : ['Nessun dato di pagamento specificato.']);
+
+          var ex = [];
+          inv.ritenute.forEach(function(r) { ex.push('• Ritenuta: ' + r.tipoLabel + ' (' + r.aliquota + '%) — ' + fmtEurPdf(r.importo, inv.divisa)); });
+          inv.casse.forEach(function(cs) { ex.push('• Cassa Previdenziale: ' + cs.tipo + ' (' + cs.aliquota + '%) — ' + fmtEurPdf(cs.importoContributo, inv.divisa)); });
+          if (inv.bollo) ex.push('• Bollo virtuale: ' + (inv.bollo.bolloVirtuale || 'SI') + ' — ' + fmtEurPdf(inv.bollo.importoBollo, inv.divisa));
+          inv.scontiGlobali.forEach(function(sc) { ex.push('• ' + sc.tipo + ': ' + (sc.percentuale ? sc.percentuale + '% ' : '') + (sc.importo || '')); });
+          if (ex.length) { secHead('3. Ritenute, Cassa, Bollo e Sconti'); metaLines(ex); }
+
+          if (inv.riferimenti.length) {
+            secHead('4. Ordini, Contratti, DDT, CIG e CUP');
+            metaLines(inv.riferimenti.map(function(r) {
+              return '• ' + [r.tipoRif, r.idDocumento ? 'N. ' + r.idDocumento : '', r.data ? 'del ' + formatDate(r.data) : '', r.codiceCIG ? 'CIG: ' + r.codiceCIG : '', r.codiceCUP ? 'CUP: ' + r.codiceCUP : ''].filter(Boolean).join(' | ');
+            }));
+          }
+
+          secHead('5. Trasmissione SdI e Origine File');
+          var tr = inv.trasmissione;
+          var trArr = [
+            '• Formato: ' + (tr.formatoTrasmissione || '-') + ' | Progressivo: ' + (tr.progressivoInvio || '-') + ' | ID Trasm.: ' + (tr.idTrasmittente || '-'),
+            '• Cod. Destinatario: ' + (tr.codiceDestinatario || '-') + (tr.pecDestinatario ? ' | PEC: ' + tr.pecDestinatario : ''),
+            '• File: ' + inv.path
+          ];
+          if (inv.duplicates.length) trArr.push('• Duplicati esclusi: ' + inv.duplicates.join(', '));
+          metaLines(trArr);
+        }
+
+        if (cur) pages.push(cur);
+        var totP = pages.length;
+        var finalPages = pages.map(function(content, idx) {
+          var fy = 22;
+          var extra = '0.88 0.90 0.94 RG 0.5 w ' + MX + ' ' + (fy + 10) + ' m ' + (PW - MX) + ' ' + (fy + 10) + ' l S\n';
+          var lf = 'Documento ' + inv.tipoCode + ' n. ' + inv.numero + ' del ' + formatDate(inv.data);
+          var rf = 'Pagina ' + (idx + 1) + ' di ' + totP;
+          extra += 'BT /F1 8 Tf 0.39 0.45 0.55 rg 1 0 0 1 ' + MX + ' ' + fy + ' Tm (' + pdfEsc(lf) + ') Tj ET\n';
+          extra += 'BT /F1 8 Tf 0.39 0.45 0.55 rg 1 0 0 1 ' + (PW - MX - estWidth(rf, 8, false)).toFixed(2) + ' ' + fy + ' Tm (' + pdfEsc(rf) + ') Tj ET\n';
+          return content + extra;
+        });
+
+        var objs = ['1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'];
+        var pNums = finalPages.map(function(_, i) { return 5 + i * 2; });
+        objs.push('2 0 obj\n<< /Type /Pages /Kids [' + pNums.map(function(n){return n + ' 0 R';}).join(' ') + '] /Count ' + pNums.length + ' >>\nendobj\n');
+        objs.push('3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n');
+        objs.push('4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n');
+        finalPages.forEach(function(st, idx) {
+          var pid = 5 + idx * 2, cid = pid + 1;
+          objs.push(pid + ' 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + cid + ' 0 R >>\nendobj\n');
+          objs.push(cid + ' 0 obj\n<< /Length ' + st.length + ' >>\nstream\n' + st + 'endstream\nendobj\n');
+        });
+
+        var pdf = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n', offs = [0];
+        objs.forEach(function(o) { offs.push(pdf.length); pdf += o; });
+        var xoff = pdf.length;
+        pdf += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n';
+        for (var i = 1; i <= objs.length; i++) pdf += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+        pdf += 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xoff + '\n%%EOF';
+
+        var out = new Uint8Array(pdf.length);
+        for (var j = 0; j < pdf.length; j++) out[j] = pdf.charCodeAt(j) & 0xFF;
+        return out;
+      }
+
+      // Pure-JS ZIP Builder (UTF-8 filenames)
+      var CRC_TAB = (function() {
+        var t = new Uint32Array(256);
+        for (var i = 0; i < 256; i++) {
+          var c = i;
+          for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+          t[i] = c >>> 0;
+        }
+        return t;
+      })();
+      function crc32(bytes) {
+        var c = 0xFFFFFFFF;
+        for (var i = 0; i < bytes.length; i++) c = CRC_TAB[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      }
+      function buildZip(entries) {
+        var enc = new TextEncoder(), now = new Date();
+        var dDate = ((Math.max(1980, now.getFullYear()) - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+        var dTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+        var locals = [], centrals = [], off = 0;
+        entries.forEach(function(e) {
+          var nb = enc.encode(e.name), cr = crc32(e.data), sz = e.data.length;
+          var lh = new Uint8Array(30 + nb.length), lv = new DataView(lh.buffer);
+          lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true);
+          lv.setUint16(10, dTime, true); lv.setUint16(12, dDate, true); lv.setUint32(14, cr, true);
+          lv.setUint32(18, sz, true); lv.setUint32(22, sz, true); lv.setUint16(26, nb.length, true);
+          lh.set(nb, 30); locals.push(lh, e.data);
+
+          var ch = new Uint8Array(46 + nb.length), cv = new DataView(ch.buffer);
+          cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(8, 0x0800, true);
+          cv.setUint16(12, dTime, true); cv.setUint16(14, dDate, true); cv.setUint32(16, cr, true);
+          cv.setUint32(20, sz, true); cv.setUint32(24, sz, true); cv.setUint16(28, nb.length, true); cv.setUint32(42, off, true);
+          ch.set(nb, 46); centrals.push(ch);
+          off += lh.length + sz;
+        });
+        var cSize = centrals.reduce(function(a, c){return a + c.length;}, 0);
+        var eocd = new Uint8Array(22), ev = new DataView(eocd.buffer);
+        ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, entries.length, true); ev.setUint16(10, entries.length, true);
+        ev.setUint32(12, cSize, true); ev.setUint32(16, off, true);
+        var res = new Uint8Array(off + cSize + 22), p = 0;
+        locals.forEach(function(c){ res.set(c, p); p += c.length; });
+        centrals.forEach(function(c){ res.set(c, p); p += c.length; });
+        res.set(eocd, p);
+        return res;
+      }
+
+      // Export handlers
+      function exportSinglePdf(inv) {
+        var bytes = generateInvoicePdf(inv, settings.includeMetadata);
+        triggerDownload(new Blob([bytes], { type: 'application/pdf' }), buildPdfFilename(inv));
+      }
+
+      async function exportZipPdfs(list) {
+        if (!list.length) return;
+        if (list.length === 1) { exportSinglePdf(list[0]); return; }
+        exportProgressText.textContent = 'Generazione ZIP (' + list.length + ' PDF)...';
+        await new Promise(function(r){ setTimeout(r, 20); });
+        var used = new Set();
+        var entries = list.map(function(inv) {
+          var name = makeUniqueName(buildPdfFilename(inv), used);
+          return { name: name, data: generateInvoicePdf(inv, settings.includeMetadata) };
+        });
+        var zip = buildZip(entries);
+        var stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        triggerDownload(new Blob([zip], { type: 'application/zip' }), stamp + '_Fatture_PDF_' + entries.length + '_documenti.zip');
+        exportProgressText.textContent = '';
+      }
+
+      async function exportIndividualPdfs(list) {
+        var used = new Set();
+        for (var i = 0; i < list.length; i++) {
+          exportProgressText.textContent = 'PDF ' + (i + 1) + ' / ' + list.length + '...';
+          var name = makeUniqueName(buildPdfFilename(list[i]), used);
+          var bytes = generateInvoicePdf(list[i], settings.includeMetadata);
+          triggerDownload(new Blob([bytes], { type: 'application/pdf' }), name);
+          if (i < list.length - 1) await new Promise(function(r){ setTimeout(r, 240); });
+        }
+        exportProgressText.textContent = '';
+      }
+
+      function exportCsvList(list) {
+        if (!list.length) return;
+        var headers = ['Data','Direzione','Tipo','Numero','Mittente','Destinatario','PIVA_CF','Imponibile','IVA','Totale','Pagamento','IBAN','CIG_CUP','Causale','Nome_PDF','File'];
+        function q(s){ return '"' + String(s || '').replace(/"/g, '""') + '"'; }
+        var rows = list.map(function(i) {
+          var pm = i.pagamenti.map(function(p){ return p.modalitaLabel || p.modalita; }).join(' | ');
+          var ib = i.pagamenti.map(function(p){ return p.iban; }).filter(Boolean).join(' | ');
+          var cc = i.riferimenti.map(function(r){ return [r.codiceCIG ? 'CIG:' + r.codiceCIG : '', r.codiceCUP ? 'CUP:' + r.codiceCUP : ''].filter(Boolean).join(' '); }).filter(Boolean).join(' | ');
+          return [
+            i.data, i.direzione, i.tipoCode, q(i.numero), q(i.cedente.nome), q(i.cessionario.nome), q(i.piva),
+            i.imponibile.toFixed(2).replace('.', ','), i.iva.toFixed(2).replace('.', ','), i.totale.toFixed(2).replace('.', ','),
+            q(pm), q(ib), q(cc), q(i.causali), q(buildPdfFilename(i)), q(i.path)
+          ].join(';');
+        });
+        var csv = '\uFEFF' + [headers.join(';')].concat(rows).join('\n');
+        triggerDownload(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), 'riepilogo_fatture_' + new Date().toISOString().slice(0, 10) + '.csv');
+      }
+
+      document.getElementById('exportSelectedZipBtn').addEventListener('click', function() {
+        exportZipPdfs(filteredInvoices.filter(function(i){ return selectedIds.has(i.id); }));
+      });
+      document.getElementById('exportSelectedIndividualBtn').addEventListener('click', function() {
+        exportIndividualPdfs(filteredInvoices.filter(function(i){ return selectedIds.has(i.id); }));
+      });
+      document.getElementById('exportSelectedCsvBtn').addEventListener('click', function() {
+        exportCsvList(filteredInvoices.filter(function(i){ return selectedIds.has(i.id); }));
+      });
+      exportAllFilteredPdfBtn.addEventListener('click', function() {
+        exportZipPdfs(filteredInvoices);
+      });
+      exportCsvBtn.addEventListener('click', function() {
+        var sel = filteredInvoices.filter(function(i){ return selectedIds.has(i.id); });
+        exportCsvList(sel.length > 0 ? sel : filteredInvoices);
+      });
+
+      window.__pdfInv = function(idx) {
+        if (filteredInvoices[idx]) exportSinglePdf(filteredInvoices[idx]);
+      };
+
+      // Modale Anteprima
+      function renderModalBody(inv) {
+        var linesHtml = inv.linee.map(function(l, i) {
+          return '<tr>' +
+            '<td>' + escapeHtml(l.numero || (i + 1)) + '</td>' +
+            '<td>' + escapeHtml(l.descrizione) + '</td>' +
+            '<td class="num mono">' + escapeHtml(l.quantita) + '</td>' +
+            '<td class="num mono">' + formatCurrency(l.prezzoUnitario, inv.divisa) + '</td>' +
+            '<td class="num mono">' + escapeHtml(l.aliquotaIVA) + '%' + (l.natura ? ' (' + escapeHtml(l.natura) + ')' : '') + '</td>' +
+            '<td class="num mono"><strong>' + formatCurrency(l.prezzoTotale, inv.divisa) + '</strong></td>' +
+          '</tr>';
+        }).join('');
+
+        var attHtml = inv.allegati.length > 0
+          ? '<div class="no-print" style="margin-bottom:12px; padding:8px 12px; background:#f8fafc; border:1px solid var(--border); border-radius:8px; font-size:0.8rem;">' +
+              '<strong>Allegati nel XML: </strong>' +
+              inv.allegati.map(function(a, i) {
+                return '<button type="button" class="secondary btn-sm" style="margin-left:6px;" onclick="window.__dlAtt(' + i + ')">' + escapeHtml(a.nome) + '</button>';
+              }).join('') +
+            '</div>'
+          : '';
+
+        var metaHtml = '';
+        if (settings.includeMetadata) {
+          var vatLi = inv.riepilogoIva.length
+            ? inv.riepilogoIva.map(function(v) {
+                return '<li>Aliquota <strong>' + escapeHtml(v.aliquotaIVA) + '%</strong> — Imponibile: <span class="mono">' + formatCurrency(v.imponibile, inv.divisa) +
+                  '</span>, Imposta: <span class="mono">' + formatCurrency(v.imposta, inv.divisa) + '</span>' +
+                  (v.natura ? ' · Natura: ' + escapeHtml(v.natura) + ' (' + escapeHtml(v.naturaLabel) + ')' : '') +
+                  (v.esigibilita ? ' · Esigibilità: ' + escapeHtml(v.esigibilita) + ' (' + escapeHtml(v.esigibilitaLabel) + ')' : '') +
+                  (v.riferimentoNormativo ? ' · Rif.: ' + escapeHtml(v.riferimentoNormativo) : '') + '</li>';
+              }).join('')
+            : '<li>Nessun blocco DatiRiepilogo presente.</li>';
+
+          var payLi = inv.pagamenti.length
+            ? inv.pagamenti.map(function(p) {
+                return '<li>Modalità: <strong>' + escapeHtml(p.modalitaLabel || p.modalita) + '</strong>' +
+                  (p.condizioniLabel ? ' · ' + escapeHtml(p.condizioniLabel) : '') +
+                  ' · Importo: <span class="mono">' + formatCurrency(p.importo, inv.divisa) + '</span>' +
+                  (p.dataScadenza ? ' · Scadenza: ' + formatDate(p.dataScadenza) : '') +
+                  (p.iban ? ' · IBAN: <span class="mono">' + escapeHtml(p.iban) + '</span>' : '') +
+                  (p.bic ? ' · BIC: ' + escapeHtml(p.bic) : '') +
+                  (p.istitutoFinanziario ? ' · Istituto: ' + escapeHtml(p.istitutoFinanziario) : '') +
+                  (p.beneficiario ? ' · Beneficiario: ' + escapeHtml(p.beneficiario) : '') + '</li>';
+              }).join('')
+            : '<li>Nessun dato di pagamento specificato.</li>';
+
+          var exLi = '';
+          inv.ritenute.forEach(function(r) { exLi += '<li>Ritenuta ' + escapeHtml(r.tipoLabel) + ' (' + escapeHtml(r.aliquota) + '%): ' + formatCurrency(r.importo, inv.divisa) + '</li>'; });
+          inv.casse.forEach(function(c) { exLi += '<li>Cassa Previdenziale ' + escapeHtml(c.tipo) + ' (' + escapeHtml(c.aliquota) + '%): ' + formatCurrency(c.importoContributo, inv.divisa) + '</li>'; });
+          if (inv.bollo) exLi += '<li>Bollo virtuale: ' + escapeHtml(inv.bollo.bolloVirtuale || 'SI') + ' · ' + formatCurrency(inv.bollo.importoBollo, inv.divisa) + '</li>';
+          inv.scontiGlobali.forEach(function(s) { exLi += '<li>' + escapeHtml(s.tipo) + ': ' + (s.percentuale ? escapeHtml(s.percentuale) + '% ' : '') + (s.importo || '') + '</li>'; });
+
+          var refLi = inv.riferimenti.map(function(r) {
+            return '<li><strong>' + escapeHtml(r.tipoRif) + '</strong>' +
+              (r.idDocumento ? ' N. ' + escapeHtml(r.idDocumento) : '') +
+              (r.data ? ' del ' + formatDate(r.data) : '') +
+              (r.codiceCIG ? ' · CIG: ' + escapeHtml(r.codiceCIG) : '') +
+              (r.codiceCUP ? ' · CUP: ' + escapeHtml(r.codiceCUP) : '') + '</li>';
+          }).join('');
+
+          var tr = inv.trasmissione;
+          metaHtml = '<div class="meta-footer">' +
+            '<h4>Metadati Estratti dal Tracciato FatturaPA</h4>' +
+            '<div class="meta-block"><h5>1. Riepilogo Aliquote IVA ed Esigibilità</h5><ul>' + vatLi + '</ul></div>' +
+            '<div class="meta-block"><h5>2. Condizioni e Modalità di Pagamento</h5><ul>' + payLi + '</ul></div>' +
+            (exLi ? '<div class="meta-block"><h5>3. Ritenute, Cassa Previdenziale, Bollo e Sconti</h5><ul>' + exLi + '</ul></div>' : '') +
+            (refLi ? '<div class="meta-block"><h5>4. Ordini, Contratti, DDT, CIG e CUP</h5><ul>' + refLi + '</ul></div>' : '') +
+            '<div class="meta-block"><h5>5. Trasmissione SdI e File Sorgente</h5><ul>' +
+              '<li>Formato: ' + escapeHtml(tr.formatoTrasmissione || '-') + ' · Progressivo: ' + escapeHtml(tr.progressivoInvio || '-') + ' · ID Trasmittente: ' + escapeHtml(tr.idTrasmittente || '-') + '</li>' +
+              '<li>Codice Destinatario SdI: ' + escapeHtml(tr.codiceDestinatario || '-') + (tr.pecDestinatario ? ' · PEC: ' + escapeHtml(tr.pecDestinatario) : '') + '</li>' +
+              '<li class="mono">File: ' + escapeHtml(inv.path) + '</li>' +
+              (inv.duplicates.length ? '<li style="color:#92400e;">Duplicati esclusi: ' + escapeHtml(inv.duplicates.join(', ')) + '</li>' : '') +
+            '</ul></div>' +
+          '</div>';
+        }
+
+        document.getElementById('modalBody').innerHTML =
+          '<div style="display:flex; justify-content:space-between; align-items:baseline; border-bottom:2px solid var(--primary); padding-bottom:10px; margin-bottom:14px;">' +
+            '<div><strong style="font-size:1.1rem;">' + escapeHtml(inv.tipoLabel) + ' n. ' + escapeHtml(inv.numero) + '</strong>' +
+            '<div style="font-size:0.8rem; color:var(--muted);">Data: ' + formatDate(inv.data) + ' · Direzione: ' + inv.direzione + ' · Divisa: ' + escapeHtml(inv.divisa) + '</div></div>' +
+            '<strong class="mono" style="font-size:1.15rem; color:var(--primary);">' + formatCurrency(inv.totale, inv.divisa) + '</strong>' +
+          '</div>' +
+          '<div class="inv-grid">' +
+            '<div class="inv-box"><h4>Cedente / Prestatore (Mittente)</h4><strong>' + escapeHtml(inv.cedente.nome) + '</strong><br/>P.IVA / C.F.: ' + escapeHtml(inv.cedente.piva || '-') +
+            (inv.cedente.regimeFiscaleLabel ? '<br/><span style="font-size:0.8rem;">Regime: ' + escapeHtml(inv.cedente.regimeFiscale) + ' - ' + escapeHtml(inv.cedente.regimeFiscaleLabel) + '</span>' : '') +
+            '<br/><span style="color:var(--muted); font-size:0.8rem;">' + escapeHtml(inv.cedente.indirizzo) + '</span></div>' +
+            '<div class="inv-box"><h4>Cessionario / Committente (Destinatario)</h4><strong>' + escapeHtml(inv.cessionario.nome) + '</strong><br/>P.IVA / C.F.: ' + escapeHtml(inv.cessionario.piva || '-') +
+            '<br/><span style="color:var(--muted); font-size:0.8rem;">' + escapeHtml(inv.cessionario.indirizzo) + '</span></div>' +
+          '</div>' +
+          (inv.causali ? '<div style="margin-bottom:12px; padding:8px 12px; background:#f8fafc; border:1px solid var(--border); border-radius:8px; font-size:0.82rem;"><strong>Causale:</strong> ' + escapeHtml(inv.causali) + '</div>' : '') +
+          attHtml +
+          '<table class="inv-table"><thead><tr><th>#</th><th>Descrizione</th><th class="num">Q.tà</th><th class="num">Prezzo Unit.</th><th class="num">IVA</th><th class="num">Totale</th></tr></thead>' +
+          '<tbody>' + (linesHtml || '<tr><td colspan="6" style="text-align:center; color:var(--muted);">Nessuna riga dettaglio presente</td></tr>') + '</tbody></table>' +
+          '<div class="inv-totals"><table>' +
+            '<tr><td>Imponibile:</td><td class="num mono"><strong>' + formatCurrency(inv.imponibile, inv.divisa) + '</strong></td></tr>' +
+            '<tr><td>Imposta (IVA):</td><td class="num mono"><strong>' + formatCurrency(inv.iva, inv.divisa) + '</strong></td></tr>' +
+            (inv.bollo && inv.bollo.importoBollo > 0 ? '<tr><td>Bollo:</td><td class="num mono"><strong>' + formatCurrency(inv.bollo.importoBollo, inv.divisa) + '</strong></td></tr>' : '') +
+            '<tr style="font-size:1rem;"><td><strong>Totale Documento:</strong></td><td class="num mono" style="color:var(--primary);"><strong>' + formatCurrency(inv.totale, inv.divisa) + '</strong></td></tr>' +
+          '</table></div>' +
+          metaHtml;
+      }
+
+      window.__openInv = function(idx) {
+        var inv = filteredInvoices[idx];
+        if (!inv) return;
+        currentPreview = inv;
+        document.getElementById('modalTitle').textContent = inv.tipoLabel + ' n. ' + inv.numero + ' del ' + formatDate(inv.data);
+        document.getElementById('modalPdfName').textContent = 'Nome PDF: ' + buildPdfFilename(inv);
+        renderModalBody(inv);
+        document.getElementById('modalBackdrop').classList.add('open');
+      };
+
+      window.__dlAtt = function(attIdx) {
+        if (!currentPreview || !currentPreview.allegati[attIdx]) return;
+        var att = currentPreview.allegati[attIdx];
+        try {
+          var bin = atob(att.base64);
+          var arr = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+          triggerDownload(new Blob([arr]), att.nome);
+        } catch (e) {}
+      };
+
+      document.getElementById('modalPdfBtn').addEventListener('click', function() {
+        if (currentPreview) exportSinglePdf(currentPreview);
+      });
+      document.getElementById('downloadXmlBtn').addEventListener('click', function() {
+        if (!currentPreview) return;
+        triggerDownload(new Blob([currentPreview.xmlClean], { type: 'application/xml;charset=utf-8' }), currentPreview.fileName.replace(/\.p7m$/i, ''));
+      });
+      document.getElementById('closeModalBtn').addEventListener('click', function() {
+        document.getElementById('modalBackdrop').classList.remove('open');
+      });
+      document.getElementById('modalBackdrop').addEventListener('click', function(e) {
+        if (e.target.id === 'modalBackdrop') document.getElementById('modalBackdrop').classList.remove('open');
+      });
+
+      // Events
+      folderInput.addEventListener('change', function(e) { handleFileList(e.target.files); });
+      filesInput.addEventListener('change', function(e) { handleFileList(e.target.files); });
+      [searchInput, yearFilter, dirFilter, typeFilter, dateFromInput, dateToInput].forEach(function(el) {
+        el.addEventListener('input', applyFilters);
+        el.addEventListener('change', applyFilters);
+      });
+      resetFiltersBtn.addEventListener('click', function() {
+        searchInput.value = ''; yearFilter.value = ''; dirFilter.value = '';
+        typeFilter.value = ''; dateFromInput.value = ''; dateToInput.value = '';
+        applyFilters();
+      });
+      document.querySelectorAll('th[data-sort]').forEach(function(th) {
+        th.addEventListener('click', function() {
+          var col = th.getAttribute('data-sort');
+          if (sortCol === col) sortAsc = !sortAsc;
+          else { sortCol = col; sortAsc = true; }
+          sortInvoices();
+          renderTable();
+        });
+      });
+
+      // Drag & Drop support (with recursive folder traversal)
+      var dragOverlay = document.getElementById('dragOverlay');
+      document.addEventListener('dragover', function(e) { e.preventDefault(); dragOverlay.classList.add('open'); });
+      document.addEventListener('dragleave', function(e) { if (e.clientX === 0 && e.clientY === 0) dragOverlay.classList.remove('open'); });
+      document.addEventListener('drop', async function(e) {
+        e.preventDefault();
+        dragOverlay.classList.remove('open');
+        if (e.dataTransfer && e.dataTransfer.items) {
+          var out = [];
+          async function readEntry(entry, pref) {
+            if (entry.isFile) {
+              await new Promise(function(res) {
+                entry.file(function(f) {
+                  var p = pref ? (pref + '/' + f.name) : f.name;
+                  try { Object.defineProperty(f, 'webkitRelativePath', { value: p, configurable: true }); } catch (err) {}
+                  out.push(f); res();
+                }, res);
+              });
+            } else if (entry.isDirectory) {
+              var rd = entry.createReader();
+              var np = pref ? (pref + '/' + entry.name) : entry.name;
+              async function batch() {
+                var list = await new Promise(function(res){ rd.readEntries(res, function(){ res([]); }); });
+                if (!list.length) return;
+                for (var k = 0; k < list.length; k++) await readEntry(list[k], np);
+                await batch();
+              }
+              await batch();
+            }
+          }
+          var items = e.dataTransfer.items, entries = [];
+          for (var i = 0; i < items.length; i++) {
+            var ent = items[i].webkitGetAsEntry ? items[i].webkitGetAsEntry() : null;
+            if (ent) entries.push(ent);
+            else if (items[i].getAsFile) { var f = items[i].getAsFile(); if (f) out.push(f); }
+          }
+          for (var j = 0; j < entries.length; j++) await readEntry(entries[j], '');
+          handleFileList(out);
+        } else if (e.dataTransfer && e.dataTransfer.files) {
+          handleFileList(e.dataTransfer.files);
+        }
+      });
+
+      syncSettingsUi();
+    })();
+  </script>
+</body>
+</html>

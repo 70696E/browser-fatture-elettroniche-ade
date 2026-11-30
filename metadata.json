@@ -1,0 +1,6 @@
+{
+  "name": "Visualizzatore Fatture Elettroniche (FatturaPA)",
+  "description": "Archivio locale per fatture elettroniche XML e P7M con filtri avanzati, selezione multipla in stile Gmail, estrazione metadati IVA/pagamento ed export PDF nominati automaticamente.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
